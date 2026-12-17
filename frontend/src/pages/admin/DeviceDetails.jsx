@@ -1,53 +1,57 @@
+import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { demoDevices, demoAlerts, makeDemoHistory } from '../../data/demoData.js';
-import { useDemoData } from '../../components/useDemoData.js';
-import { PageHeader, StatCard, StatusBadge, Loading, EmptyState } from '../../components/ui.jsx';
-import { formatTime, formatAgo } from '../../components/format.js';
-import ReadingChart from '../../components/ReadingChart.jsx';
+import { useApi } from '../../lib/useApi.js';
+import { PageHeader, EmptyState, DataState, StatusBadge } from '../../components/ui.jsx';
+import { formatTime, formatAgo, makeRange } from '../../components/format.js';
+import RangePicker from '../../components/RangePicker.jsx';
+import { LatestCards, HistoryCharts } from '../shared.jsx';
 
 export default function DeviceDetails() {
   const { id } = useParams();
-  const { loading, data } = useDemoData(() => demoDevices.find((d) => d.id === id) || null);
-  if (loading) return <Loading />;
-  if (!data) return (<><PageHeader title="Device not found" /><EmptyState title="No device with this ID" text={<Link to="/admin/devices">Back to all devices</Link>} /></>);
+  const res = useApi(`/api/devices/${id}`, { interval: 2000 });
+  const users = useApi('/api/admin/devices');
+  const alerts = useApi('/api/alerts', { interval: 10000 });
+  const [range, setRange] = useState(() => makeRange('day'));
+  const device = res.data?.device;
+  const owner = users.data?.devices.find((d) => d.id === id)?.owner;
+  const deviceAlerts = (alerts.data?.alerts || []).filter((a) => a.device?.id === id).slice(0, 10);
 
-  const r = data.latest;
-  const history = data.latest ? makeDemoHistory(data.device_id) : [];
-  const alerts = demoAlerts.filter((a) => a.device_id === data.device_id);
+  if (res.error?.status === 404 || res.error?.status === 400) {
+    return (<><PageHeader title="Device not found" /><EmptyState title="No device with this ID" text={<Link to="/admin/devices">Back to all devices</Link>} /></>);
+  }
 
   return (
-    <>
-      <PageHeader title={`${data.device_id} — ${data.device_name}`} subtitle={<Link to="/admin/devices">← All devices</Link>} />
-      <div className="grid two">
-        <div className="card">
-          <h3>Device info</h3>
-          <table className="plain">
-            <tbody>
-              <tr><td>Owner</td><td>{data.owner || 'Unassigned'}</td></tr>
-              <tr><td>Location</td><td>{data.location}</td></tr>
-              <tr><td>Active</td><td><StatusBadge status={data.is_active ? 'Active' : 'Inactive'} /></td></tr>
-              <tr><td>Connection</td><td><StatusBadge status={data.online ? 'Online' : 'Offline'} /></td></tr>
-              <tr><td>Last seen</td><td>{formatTime(data.last_seen)} ({formatAgo(data.last_seen)})</td></tr>
-            </tbody>
-          </table>
-        </div>
-        <div className="grid stats tight">
-          <StatCard label="Temperature" value={r?.temperature} unit="°C" />
-          <StatCard label="TDS" value={r?.tds} unit="ppm" note={r?.sensor_error || null} />
-          <StatCard label="EC" value={r?.ec} unit="µS/cm" />
-          <div className="card stat-card"><div className="stat-label">Water status</div><div className="stat-value small"><StatusBadge status={r?.water_status || 'Offline'} /></div></div>
-        </div>
-      </div>
-      <div className="card">
-        <h3>Temperature — last 24 hours (demo)</h3>
-        {history.length ? <ReadingChart data={history} dataKey="temperature" unit="°C" color="#2563eb" /> : <EmptyState title="No readings received yet" />}
-      </div>
-      <div className="card">
-        <h3>Alerts for this device</h3>
-        {!alerts.length ? <EmptyState title="No alerts" /> : alerts.map((a) => (
-          <div key={a.id} className="list-item"><div>{a.message}<div className="muted small">{formatTime(a.created_at)}</div></div><StatusBadge status={a.severity} /></div>
-        ))}
-      </div>
-    </>
+    <DataState {...res} onRetry={res.reload}>
+      {device && (
+        <>
+          <PageHeader title={`${device.device_id} — ${device.device_name}`} subtitle={<Link to="/admin/devices">← All devices</Link>} actions={<Link className="btn btn-light" to="/admin/manage">Edit in Device Management</Link>} />
+          <div className="card">
+            <table className="plain">
+              <tbody>
+                <tr><td>Owner</td><td>{owner ? `${owner.full_name || ''} ${owner.email}` : 'Unassigned'}</td></tr>
+                <tr><td>Location</td><td>{device.location || '—'}</td></tr>
+                <tr><td>Active</td><td><StatusBadge status={device.is_active ? 'Active' : 'Inactive'} /></td></tr>
+                <tr><td>Last seen</td><td>{formatTime(device.last_seen, true)} ({formatAgo(device.last_seen)})</td></tr>
+                <tr><td>Registered</td><td>{formatTime(device.created_at)}</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <h2>Latest reading</h2>
+          <LatestCards device={device} />
+          <h2>History</h2>
+          <div className="card"><RangePicker onChange={setRange} /></div>
+          <HistoryCharts deviceId={device.id} range={range} />
+          <div className="card">
+            <h3>Recent alerts for this device</h3>
+            {!deviceAlerts.length ? <EmptyState title="No alerts" /> : deviceAlerts.map((a) => (
+              <div key={a.id} className="list-item">
+                <div>{a.message}<div className="muted small">{formatTime(a.created_at)} · {a.resolved_at ? 'resolved' : 'open'}</div></div>
+                <StatusBadge status={a.severity} />
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+    </DataState>
   );
 }

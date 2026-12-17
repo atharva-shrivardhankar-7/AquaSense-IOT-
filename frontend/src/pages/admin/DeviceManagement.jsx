@@ -1,58 +1,129 @@
 import { useState } from 'react';
-import { demoDevices, demoUsers } from '../../data/demoData.js';
-import { useDemoData } from '../../components/useDemoData.js';
-import { PageHeader, StatusBadge, Loading, EmptyState } from '../../components/ui.jsx';
+import { useApi } from '../../lib/useApi.js';
+import { api } from '../../lib/api.js';
+import { PageHeader, EmptyState, DataState, StatusBadge, ErrorBox } from '../../components/ui.jsx';
 
-export default function DeviceManagement() {
-  const { loading, data } = useDemoData(() => demoDevices);
-  const [form, setForm] = useState({ device_id: '', device_name: '', location: '', user_id: '' });
-  const [msg, setMsg] = useState('');
-  if (loading) return <Loading />;
+// Shows a newly issued device token ONCE.
+function TokenBox({ info, onClose }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <div className="notice token-box" role="alert">
+      <strong>Device token for {info.device_id}</strong> — copy it now into <code>firmware/include/secrets.h</code>. It will not be shown again.
+      <code className="token">{info.token}</code>
+      <div className="btn-row">
+        <button className="btn small" onClick={() => navigator.clipboard?.writeText(info.token).then(() => setCopied(true))}>{copied ? 'Copied' : 'Copy token'}</button>
+        <button className="btn btn-light small" onClick={onClose}>I have saved it</button>
+      </div>
+    </div>
+  );
+}
 
-  const customers = demoUsers.filter((u) => u.role === 'customer');
+function EditRow({ device, customers, onSaved, onToken }) {
+  const [form, setForm] = useState({ device_name: device.device_name, location: device.location || '', user_id: device.user_id || '', is_active: device.is_active });
+  const [err, setErr] = useState(null);
+  const [saved, setSaved] = useState(false);
+  const set = (k) => (e) => { setSaved(false); setForm({ ...form, [k]: k === 'is_active' ? e.target.checked : e.target.value }); };
 
-  function submit(e) {
-    e.preventDefault();
-    if (!form.device_id || !form.device_name) {
-      setMsg('Device ID and name are required.');
-      return;
+  async function save() {
+    setErr(null);
+    try {
+      await api(`/api/admin/devices/${device.id}`, { method: 'PATCH', body: { ...form, user_id: form.user_id || null } });
+      setSaved(true);
+      onSaved();
+    } catch (e) {
+      setErr(e);
     }
-    // Phase 3/4: POST to the API, which creates the device and returns a one-time token.
-    setMsg('Demo only: nothing was saved. Registration will work once the API is connected (Phase 3/4).');
   }
 
+  async function rotate() {
+    if (!window.confirm(`Issue a new token for ${device.device_id}? The old token stops working immediately and the device must be re-flashed.`)) return;
+    try {
+      const r = await api(`/api/admin/devices/${device.id}/token`, { method: 'POST' });
+      onToken({ device_id: device.device_id, token: r.device_token });
+    } catch (e) {
+      setErr(e);
+    }
+  }
+
+  return (
+    <div className="card edit-row">
+      <div className="card-head">
+        <strong>{device.device_id}</strong>
+        <StatusBadge status={device.is_active ? 'Active' : 'Inactive'} />
+      </div>
+      <div className="edit-grid">
+        <label>Name<input className="input" value={form.device_name} onChange={set('device_name')} /></label>
+        <label>Location<input className="input" value={form.location} onChange={set('location')} /></label>
+        <label>Customer
+          <select className="input" value={form.user_id} onChange={set('user_id')}>
+            <option value="">Unassigned</option>
+            {customers.map((u) => <option key={u.id} value={u.id}>{u.full_name || u.email}</option>)}
+          </select>
+        </label>
+        <label className="check"><input type="checkbox" checked={form.is_active} onChange={set('is_active')} /> Active (accepts readings)</label>
+      </div>
+      <ErrorBox error={err} />
+      <div className="btn-row">
+        <button className="btn small" onClick={save}>Save</button>
+        <button className="btn btn-light small" onClick={rotate}>New token</button>
+        {saved && <span className="ok-text small">Saved</span>}
+      </div>
+    </div>
+  );
+}
+
+export default function DeviceManagement() {
+  const devices = useApi('/api/admin/devices');
+  const users = useApi('/api/admin/users');
+  const [form, setForm] = useState({ device_id: '', device_name: '', location: '', user_id: '' });
+  const [err, setErr] = useState(null);
+  const [token, setToken] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const customers = (users.data?.users || []).filter((u) => u.role === 'customer');
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
+
+  async function register(e) {
+    e.preventDefault();
+    setErr(null);
+    setBusy(true);
+    try {
+      const r = await api('/api/admin/devices', { method: 'POST', body: { ...form, user_id: form.user_id || null } });
+      setToken({ device_id: r.device.device_id, token: r.device_token });
+      setForm({ device_id: '', device_name: '', location: '', user_id: '' });
+      devices.reload();
+    } catch (e2) {
+      setErr(e2);
+    } finally {
+      setBusy(false);
+    }
+  }
 
   return (
     <>
-      <PageHeader title="Device Management" subtitle="Register devices and assign them to customers." />
-      <div className="grid two">
-        <form className="card form-card" onSubmit={submit}>
+      <PageHeader title="Device Management" subtitle="Register devices, assign them to customers, activate/deactivate, issue new tokens." />
+      {token && <TokenBox info={token} onClose={() => setToken(null)} />}
+      <div className="grid one-two">
+        <form className="card form-card" onSubmit={register}>
           <h3>Register a device</h3>
-          <label>Device ID<input className="input" placeholder="AQ-005" value={form.device_id} onChange={set('device_id')} /></label>
-          <label>Device name<input className="input" placeholder="Kitchen tank" value={form.device_name} onChange={set('device_name')} /></label>
+          <label>Device ID<input className="input" placeholder="AQ-001" value={form.device_id} onChange={set('device_id')} required pattern="[A-Za-z0-9_\-]{3,40}" title="3–40 letters, numbers, - or _" /></label>
+          <label>Device name<input className="input" placeholder="Living room tank" value={form.device_name} onChange={set('device_name')} required /></label>
           <label>Location<input className="input" value={form.location} onChange={set('location')} /></label>
           <label>Assign to customer
             <select className="input" value={form.user_id} onChange={set('user_id')}>
               <option value="">Leave unassigned</option>
-              {customers.map((u) => <option key={u.id} value={u.id}>{u.full_name}</option>)}
+              {customers.map((u) => <option key={u.id} value={u.id}>{u.full_name || u.email}</option>)}
             </select>
           </label>
-          {msg && <div className="notice info small">{msg}</div>}
-          <button className="btn" type="submit">Register device</button>
-          <p className="muted small">The device token will be shown once and stored only as a hash.</p>
+          <ErrorBox error={err} />
+          <button className="btn" type="submit" disabled={busy}>{busy ? 'Registering…' : 'Register device'}</button>
+          <p className="muted small">The device token is shown once and stored only as a hash.</p>
         </form>
-        <div className="card">
-          <h3>Registered devices</h3>
-          {!data.length ? <EmptyState title="No devices yet" /> : data.map((d) => (
-            <div key={d.id} className="list-item">
-              <div><strong>{d.device_id}</strong> · {d.device_name}<div className="muted small">{d.owner || 'Unassigned'}</div></div>
-              <div className="btn-row">
-                <StatusBadge status={d.is_active ? 'Active' : 'Inactive'} />
-                <button className="btn btn-light small" disabled title="Available in Phase 4">Edit</button>
-              </div>
-            </div>
-          ))}
+        <div>
+          <DataState {...devices} onRetry={devices.reload} isEmpty={!devices.data?.devices.length} empty={<EmptyState title="No devices yet" />}>
+            {devices.data?.devices.map((d) => (
+              <EditRow key={d.id + d.user_id + d.is_active} device={d} customers={customers} onSaved={devices.reload} onToken={setToken} />
+            ))}
+          </DataState>
         </div>
       </div>
     </>

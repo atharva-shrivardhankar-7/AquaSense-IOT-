@@ -159,6 +159,18 @@ test('customer data isolation', { skip }, async () => {
   assert.equal(alerts.json.alerts.filter((a) => a.device.id === ctx.devA.id).length, 0);
 });
 
+test('history endpoint returns averaged buckets, ignoring invalid values', { skip }, async () => {
+  const r = await api(`/api/devices/${ctx.devA.id}/history`, { token: ctx.c1.token });
+  assert.equal(r.status, 200, JSON.stringify(r.json));
+  assert.equal(r.json.bucket_seconds, 288);
+  assert.ok(r.json.points.length >= 1);
+  const total = (k) => r.json.points.reduce((a, p) => a + Number(p[k]), 0);
+  assert.ok(total('readings') >= 5);
+  assert.ok(total('errors') >= 3);
+  for (const p of r.json.points) if (p.tds !== null) assert.ok(Number(p.tds) > 100, 'errors (null) must not drag average towards 0');
+  assert.equal((await api(`/api/devices/${ctx.devB.id}/history`, { token: ctx.c1.token })).status, 404);
+});
+
 test('customer cannot change own role via PATCH /api/me', { skip }, async () => {
   const r = await api('/api/me', { token: ctx.c1.token, method: 'PATCH', body: { full_name: 'New Name', role: 'admin' } });
   assert.equal(r.status, 200);
