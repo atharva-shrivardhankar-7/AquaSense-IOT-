@@ -1,115 +1,96 @@
 # AquaSense IoT — Progress
 
-_Last updated: 2026-12-17 (end of Phase 1)_
+_Last updated: 2026-12-17 (end of Phase 7, software complete)_
 
 ## Current status
 
-- **Phase 0 (inspect and plan): DONE.**
-- **Phase 1 (UI foundation and frontend): DONE and tested.**
-- Phase 2 (Supabase): NOT STARTED.
-- All data in the app is **demo data** from `frontend/src/data/demoData.js`. Every dashboard page shows a yellow "Demo data" banner. Nothing is live.
+| Phase | Status |
+|---|---|
+| 0 Inspect and plan | DONE |
+| 1 UI foundation | DONE (demo data later replaced in Phase 4) |
+| 2 Supabase schema + RLS | DONE, tested on local Supabase |
+| 3 Express API | DONE, tested on local Supabase |
+| 4 Real login + live data | DONE, tested in Chrome with 2 customers + admin |
+| 5 Reports, alerts, history | DONE, tested |
+| 6 ESP32 firmware | WRITTEN + COMPILES. **Not tested on hardware.** |
+| 7 Integration + deployment docs | DONE for software path with a **simulated** device. Hosted deployment **not done** (needs your accounts). |
+
+**Not done / not verified:**
+1. Firmware has never run on the real ESP32 (upload, OLED, DS18B20, Wi-Fi, HTTPS).
+2. **TDS fault is UNRESOLVED.** TDS accuracy is not claimed. Run the investigation in `docs/FIRMWARE.md`.
+3. Nothing deployed to hosted Supabase/Render/Vercel yet. That needs your accounts and keys.
 
 ## Exact next task
 
-**Phase 2, step 1:** create `database/schema.sql` with the tables `profiles`, `devices`, `readings`, `device_alerts`, `activity_logs` (as in the spec), indexes, and RLS enabled. `readings.temperature`, `readings.tds` and `readings.ec` must be **nullable** so invalid TDS readings are stored as `NULL` + `sensor_error`, never as 0. Then write RLS policies, setup instructions and test queries.
+**Hardware step 1:** Flash the diagnostic build (`cd firmware && pio run -e esp32dev-diagnostic -t upload && pio device monitor`). Record raw mV in air, tap water and salt water, then follow the table in `docs/FIRMWARE.md` → "TDS fault investigation".
 
-Before Phase 2 can be tested, the user must create a Supabase project (see "Credentials still required").
+After that:
+1. Create the hosted Supabase project (`docs/SUPABASE_SETUP.md`, Option A).
+2. Run the backend locally against it. Register the real device in Admin, put the token in `firmware/include/secrets.h` and flash the normal build.
+3. Deploy (`docs/DEPLOYMENT.md`) and run the go-live checklist there.
 
-## Implementation checklist
+## Files (by phase)
 
-- [x] Phase 0: inspect repo (it was empty), create this file, plan
-- [x] Phase 1: frontend UI with labelled demo data
-  - [x] Customer pages: Login, Overview, My Devices, Live Monitoring, Water Quality, History, Reports, Alerts, Profile
-  - [x] Admin pages: Admin Login, Overview, Users, All Devices, Device Details, Live Monitoring, Sensor Data, Alerts, Reports, Device Management, Settings, Activity Logs
-  - [x] Loading, empty, offline and sensor-error states
-  - [x] Responsive sidebar (slide-in menu under 800 px)
-- [ ] Phase 2: Supabase schema, RLS, setup instructions, test queries
-- [ ] Phase 3: Express API (`/api/health`, `POST /api/readings`, devices, admin endpoints), `.env.example`, rate limits
-- [ ] Phase 4: Supabase Auth login/logout, protected routes, replace demo data, 2 s refresh
-- [ ] Phase 5: history filters, CSV/PDF export, alerts without duplicates, configurable thresholds
-- [ ] Phase 6: ESP32 firmware (PlatformIO), TDS fault investigation
-- [ ] Phase 7: end-to-end tests, deployment, final README
+- Phase 0–1: `AQUASENSE_PROGRESS.md`, `README.md`, `.gitignore`, `frontend/` (Vite React app)
+- Phase 2: `supabase/config.jsonc`, `supabase/migrations/20261217000001_initial_schema.sql`, `supabase/tests/rls_test.sql`, `docs/SUPABASE_SETUP.md`
+- Phase 3: `backend/` (`src/app.js`, `src/server.js`, `src/routes/{readings,user,admin}.js`, `src/lib/*`, `src/middleware/auth.js`, `scripts/{seed-dev,create-admin,simulate-device}.js`, `test/*.test.js`, `.env.example`), `docs/API.md`
+- Phase 4–5: `frontend/src/auth/*`, `frontend/src/lib/{api,supabase,useApi}.js`, `frontend/src/components/RangePicker.jsx`, all pages rewritten to use the API, `frontend/.env.example`, `supabase/migrations/20261217000002_history_buckets.sql`, `GET /api/devices/:id/history`, `tests/e2e.mjs` (replaced the Phase 1 demo smoke test). Demo data files were deleted.
+- Phase 6: `firmware/` (`platformio.ini`, `include/{config.h,water_math.h,secrets.example.h}`, `src/main.cpp`, `test/host/test_water_math.cpp`), `docs/FIRMWARE.md`
+- Phase 7: `docs/DEPLOYMENT.md`, `frontend/vercel.json`, `frontend/public/_redirects`, final `README.md`
 
-## Files created (Phase 0–1)
-
-- `AQUASENSE_PROGRESS.md`, `README.md`, `.gitignore`
-- `frontend/` — Vite React app
-  - `src/App.jsx` — all routes
-  - `src/index.css` — all styles
-  - `src/data/demoData.js` — **demo data only**, example thresholds, `devicesFor(scope)`
-  - `src/components/Layout.jsx` — sidebar + top bar + demo banner
-  - `src/components/ui.jsx` — PageHeader, StatCard, StatusBadge, Loading, EmptyState, DemoBanner
-  - `src/components/format.js` — date helpers
-  - `src/components/useDemoData.js` — fake loading delay; `?demo=empty` / `?demo=slow` URL switches
-  - `src/components/ReadingChart.jsx` — Recharts line chart
-  - `src/pages/Login.jsx` — customer + admin login (demo)
-  - `src/pages/shared.jsx` — Live Monitoring, Alerts, Reports, readings table (used by both dashboards)
-  - `src/pages/customer/*.jsx`, `src/pages/admin/*.jsx`
-- `tests/ui-smoke.mjs`, `tests/package.json` — browser smoke test
-
-## Routes
-
-Customer: `/login`, `/app`, `/app/devices`, `/app/live`, `/app/water-quality`, `/app/history`, `/app/reports`, `/app/alerts`, `/app/profile`
-
-Admin: `/admin/login`, `/admin`, `/admin/users`, `/admin/devices`, `/admin/devices/:id`, `/admin/live`, `/admin/sensor-data`, `/admin/alerts`, `/admin/reports`, `/admin/manage`, `/admin/settings`, `/admin/activity`
-
-## Tests run and results (2026-12-17)
+## Tests run and results (2026-12-17, this environment)
 
 | Test | Result |
 |---|---|
-| `npm run build` | Pass (one warning: JS bundle 701 kB, mostly Recharts; fine for now, can code-split in Phase 7) |
-| `npm run lint` (oxlint) | Pass, 0 warnings |
-| `tests/ui-smoke.mjs` in headless Chrome | **179/179 checks passed** |
+| Database: `npx supabase test db` (RLS isolation, role can't be self-set, token hash hidden, null-not-zero, no duplicate open alerts) | **24/24 pass** |
+| API: `cd backend && npm test` (valid/invalid readings, bad/other-device token, deactivated device, isolation, admin-only, CSV/PDF, alerts, offline, token rotation, history) | **22/22 pass** |
+| End-to-end: `tests/e2e.mjs`. Simulated device → API → local Supabase → Chrome. Covers redirects, wrong password, 2 customers isolated, customer blocked from /admin and admin API, live update visible in ~2.4 s, sensor error shown as invalid, offline shown as "not live", history charts and ranges, CSV + PDF download, admin registers device (token once) and device posts with it, settings, create customer, activity log, all pages at desktop + mobile with no overflow or console errors, logout | **39/39 pass** |
+| Firmware math on PC (`test/host`) | **14/14 pass** |
+| Firmware ESP32 compile, both `esp32dev` and `esp32dev-diagnostic` | **compiles**: RAM 16.3 %, flash 1.17 MB / 3 MB (huge_app partition) |
+| Frontend lint (oxlint) + production build | pass, 0 warnings (only a bundle-size notice) |
+| `npm audit` backend + frontend (production deps) | 0 vulnerabilities |
+| Real ESP32 / sensors / OLED | **NOT TESTED** |
+| TDS accuracy | **NOT TESTED, fault unresolved** |
+| Hosted deployment | **NOT DONE** |
 
-What the smoke test checks:
-- All 20 dashboard routes render a heading and exactly one demo banner, at desktop (1366), tablet (820) and mobile (390) widths.
-- No horizontal page overflow at any of those widths.
-- No browser console errors.
-- Every data page shows an empty state with `?demo=empty` and a loading spinner with `?demo=slow`.
-- Sidebar navigation by clicking, active link highlighting, login form validation, logout, device details link, unknown device, 404 page.
-- Mobile menu opens, navigates and closes.
-- Demo customer sees only their own devices (UI filter only; real isolation is Phase 2/4).
+Note: in this build environment, the PlatformIO registry was blocked. The compile check used the same pinned library versions cloned from GitHub. On your PC, `pio run` installs them normally from `platformio.ini`.
 
-Screenshots were reviewed manually for desktop and mobile.
+## Known issues / limitations
 
-## Known limitations / unfinished (expected at this stage)
-
-- Login is fake: any email/password opens the dashboard. Routes are **not protected**.
-- Buttons for CSV/PDF export, saving settings, saving profile and editing devices are disabled with "Phase 4/5" tooltips. Device registration form validates but saves nothing.
-- History has 24 h / 7 d / 30 d presets only; custom date range is Phase 5.
-- Thresholds (TDS ≤ 500 ppm, 22–30 °C, offline after 60 s) are **examples only**, not validated.
-- Demo EC = 2 × TDS is a placeholder, not a real conversion.
-- TDS sensor hardware fault (same voltage in air, tap water and saline) is **unresolved**; Phase 6 must investigate it.
+- TDS fault (same voltage in air/tap/saline) is unresolved. The firmware flags values under 50 mV as `TDS_NO_RESPONSE` and flags saturation, but it cannot detect a sensor stuck at a plausible mid value. That needs the manual test.
+- The TDS curve is the DFRobot SEN0244 formula with K = 1.0 (uncalibrated). Other modules may need a different curve.
+- The thresholds (TDS ≤ 500 ppm, 22–30 °C, offline 60 s) are examples, editable in Admin → Settings.
+- Failed uploads are not queued on the ESP32 (server-side timestamps).
+- The offline-alert check runs inside the API process every 30 s. On a sleeping free host it pauses (see DEPLOYMENT.md).
+- The frontend JS bundle is about 900 kB (Recharts + Supabase). It works fine, but it could be code-split later.
+- Changing the password from Profile uses Supabase directly. If "secure password change" is enabled in Supabase, it may ask the user to log in again.
 
 ## Commands
 
 ```bash
-# Run the frontend
-cd frontend
-npm install
-npm run dev            # http://localhost:5173
-
-# Check it
-npm run lint
-npm run build
-
-# UI smoke test (needs Google Chrome installed)
-npm run preview        # keep running, serves on http://localhost:4173
-# in a second terminal:
-cd tests
-npm install
-npm run test:ui        # set CHROME_PATH if Chrome is not at /usr/bin/google-chrome
+npx supabase start | status | test db | stop        # repo root, needs Docker
+cd backend  && npm install && npm run dev           # API on :4000
+cd backend  && npm run seed:dev                     # LOCAL ONLY test users/devices + tokens
+cd backend  && npm run simulate-device -- DEV-001 <token> 5 [normal|tds-error|high-tds]
+cd backend  && npm run create-admin -- you@example.com            # promote a user to admin
+cd backend  && TEST_SUPABASE_ANON_KEY=<local anon key> npm test
+cd frontend && npm install && npm run dev           # dashboards on :5173
+cd frontend && npm run lint && npm run build
+cd tests    && npm install && npm run test:e2e      # needs API on :4000 and `npm run preview` on :4173
+cd firmware && pio run -t upload && pio device monitor
+cd firmware && pio run -e esp32dev-diagnostic -t upload            # TDS investigation
 ```
 
-## Credentials / configuration still required
+## Credentials / configuration still required (names only)
 
-None for Phase 1. For Phase 2–3 (names only, never commit real values):
+| Where | Name | From |
+|---|---|---|
+| `backend/.env` | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` (secret), `CORS_ORIGIN`, `PORT` | Supabase → Project Settings |
+| `frontend/.env` | `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_API_URL` | Supabase + your API URL |
+| `firmware/include/secrets.h` | `WIFI_SSID`, `WIFI_PASSWORD`, `DEVICE_ID`, `DEVICE_TOKEN`, `API_URL`, `API_ROOT_CA` | your Wi-Fi, Admin → Device Management, your API host |
+| Render / Vercel | same as the `.env` files | DEPLOYMENT.md |
 
-- `SUPABASE_URL` — from your Supabase project settings
-- `SUPABASE_ANON_KEY` — frontend only (`VITE_SUPABASE_ANON_KEY`)
-- `SUPABASE_SERVICE_ROLE_KEY` — **backend `.env` only**, never in frontend or firmware
-- `PORT` — API port
-- Per-device token — generated on registration, stored only as a hash
+None of these are committed. `.env`, `.env.*` (except `.env.example`) and `secrets.h` are git-ignored.
 
 ## How to continue
 
