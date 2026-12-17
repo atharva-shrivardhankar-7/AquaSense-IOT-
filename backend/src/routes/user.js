@@ -80,6 +80,20 @@ router.get('/devices/:id/readings', asyncRoute(async (req, res) => {
   res.json({ range, readings: readings.reverse() }); // oldest first, for charts
 }));
 
+// Averaged history for charts: about 300 points whatever the range.
+// GET /api/devices/:id/history?from=&to=
+router.get('/devices/:id/history', asyncRoute(async (req, res) => {
+  const device = await getVisibleDevice(req.user, req.params.id);
+  const range = parseRange(req.query);
+  const spanSec = (new Date(range.to) - new Date(range.from)) / 1000;
+  if (spanSec > 366 * 86400) throw new HttpError(400, 'Range too long (max 1 year).');
+  const bucketSeconds = Math.max(5, Math.ceil(spanSec / 300));
+  const points = check(await db.rpc('readings_history', {
+    p_device_id: device.id, p_from: range.from, p_to: range.to, p_bucket_seconds: bucketSeconds,
+  }));
+  res.json({ range: { from: range.from, to: range.to }, bucket_seconds: bucketSeconds, points });
+}));
+
 // ---------- alerts ----------
 router.get('/alerts', asyncRoute(async (req, res) => {
   let deviceIds = null;

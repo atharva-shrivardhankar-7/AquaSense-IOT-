@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { NavLink, Outlet, useNavigate, useLocation } from 'react-router-dom';
-import { DemoBanner } from './ui.jsx';
+import { useAuth } from '../auth/AuthContext.jsx';
+import { useOnline } from '../lib/useApi.js';
 
 const CUSTOMER_LINKS = [
   ['/app', 'Overview'],
@@ -27,18 +28,18 @@ const ADMIN_LINKS = [
 ];
 
 // Shared shell: sidebar + top bar + page content.
-// `area` is "customer" or "admin".
 export default function Layout({ area }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
+  const { user, logout } = useAuth();
+  const online = useOnline();
   const links = area === 'admin' ? ADMIN_LINKS : CUSTOMER_LINKS;
   const root = area === 'admin' ? '/admin' : '/app';
-  const userName = area === 'admin' ? 'AquaSense Admin' : 'Ravi Patil';
 
-  function logout() {
-    // Phase 4: call Supabase Auth signOut here.
-    navigate(area === 'admin' ? '/admin/login' : '/login');
+  async function handleLogout() {
+    await logout();
+    navigate(area === 'admin' ? '/admin/login' : '/login', { replace: true });
   }
 
   return (
@@ -63,12 +64,16 @@ export default function Layout({ area }) {
           <button className="menu-btn" aria-label="Open menu" onClick={() => setMenuOpen(true)}>☰</button>
           <div className="topbar-title">AquaSense IoT</div>
           <div className="topbar-user">
-            <span className="muted hide-sm">{userName}</span>
-            <button className="btn btn-light" onClick={logout}>Log out</button>
+            <span className="muted hide-sm">{user?.full_name || user?.email}</span>
+            <button className="btn btn-light" onClick={handleLogout}>Log out</button>
           </div>
         </header>
         <main className="content">
-          <DemoBanner />
+          {!online && (
+            <div className="notice warn" role="status">
+              You are offline. Values on screen are not being updated.
+            </div>
+          )}
           {/* key resets page state when the URL changes */}
           <Outlet key={location.pathname} />
         </main>

@@ -1,49 +1,35 @@
 import { useState } from 'react';
-import { makeDemoHistory, devicesFor } from '../../data/demoData.js';
-import { useDemoData } from '../../components/useDemoData.js';
-import { PageHeader, Loading, EmptyState } from '../../components/ui.jsx';
-import ReadingChart from '../../components/ReadingChart.jsx';
-import { DeviceSelect, ReadingsTable } from '../shared.jsx';
-
-// Range -> [number of points, minutes between points] for demo data.
-const RANGES = { day: [48, 30], week: [84, 120], month: [60, 720] };
+import { useApi } from '../../lib/useApi.js';
+import { PageHeader, EmptyState, DataState } from '../../components/ui.jsx';
+import RangePicker from '../../components/RangePicker.jsx';
+import { makeRange } from '../../components/format.js';
+import { DeviceSelect, HistoryCharts, ReadingsTable } from '../shared.jsx';
 
 export default function History() {
-  const { loading, data } = useDemoData(() => devicesFor('customer'));
-  const [deviceId, setDeviceId] = useState(null);
-  const [range, setRange] = useState('day');
-
-  if (loading) return <Loading />;
-  if (!data.length) return (<><PageHeader title="History" /><EmptyState title="No history yet" text="Readings will appear once your device starts sending data." /></>);
-
-  const device = data.find((d) => d.id === deviceId) || data[0];
-  const rows = makeDemoHistory(device.device_id, ...RANGES[range]);
+  const res = useApi('/api/devices');
+  const [selected, setSelected] = useState(null);
+  const [range, setRange] = useState(() => makeRange('day'));
+  const devices = res.data?.devices || [];
+  const device = devices.find((d) => d.id === selected) || devices[0];
+  const recent = useApi(device ? `/api/devices/${device.id}/readings?${new URLSearchParams({ ...range, limit: '20' })}` : null);
 
   return (
     <>
-      <PageHeader
-        title="History"
-        subtitle="Custom date range filter arrives in Phase 5."
-        actions={
+      <PageHeader title="History" subtitle="TDS, EC and temperature over time." actions={devices.length > 1 && device && <DeviceSelect devices={devices} value={device.id} onChange={setSelected} />} />
+      <DataState {...res} onRetry={res.reload} isEmpty={!devices.length} empty={<EmptyState title="No history yet" text="Readings appear once your device starts sending data." />}>
+        {device && (
           <>
-            <DeviceSelect devices={data} value={device.id} onChange={setDeviceId} />
-            <select className="input" value={range} onChange={(e) => setRange(e.target.value)} aria-label="Range">
-              <option value="day">Last 24 hours</option>
-              <option value="week">Last 7 days</option>
-              <option value="month">Last 30 days</option>
-            </select>
+            <div className="card"><RangePicker onChange={setRange} /></div>
+            <HistoryCharts deviceId={device.id} range={range} />
+            <div className="card">
+              <h3>Latest 20 readings in this period</h3>
+              <DataState {...recent} isEmpty={!recent.data?.readings.length} empty={<EmptyState title="No readings in this period" />}>
+                <ReadingsTable rows={[...(recent.data?.readings || [])].reverse()} />
+              </DataState>
+            </div>
           </>
-        }
-      />
-      <div className="grid three">
-        <div className="card"><h3>Temperature</h3><ReadingChart data={rows} dataKey="temperature" unit="°C" color="#2563eb" height={200} /></div>
-        <div className="card"><h3>TDS</h3><ReadingChart data={rows} dataKey="tds" unit="ppm" height={200} /></div>
-        <div className="card"><h3>EC</h3><ReadingChart data={rows} dataKey="ec" unit="µS" color="#0891b2" height={200} /></div>
-      </div>
-      <div className="card">
-        <h3>Readings</h3>
-        <ReadingsTable rows={rows.slice(-15).reverse()} />
-      </div>
+        )}
+      </DataState>
     </>
   );
 }

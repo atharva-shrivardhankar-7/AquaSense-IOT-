@@ -2,6 +2,6 @@
   "name": "aquasense-ui-tests",
   "private": true,
   "type": "module",
-  "scripts": { "test:ui": "node ui-smoke.mjs" },
+  "scripts": { "test:e2e": "node e2e.mjs" },
   "devDependencies": { "playwright-core": "^1.66.0" }
 }
