@@ -1,0 +1,89 @@
+# AquaSense API (Phase 3)
+
+Node.js + Express, in `backend/`. All responses are JSON (except CSV/PDF downloads).
+
+## Run it
+
+```bash
+cd backend
+cp .env.example .env      # then fill in SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY
+npm install
+npm run dev               # http://localhost:4000
+```
+
+## Authentication
+
+| Who | How |
+|---|---|
+| ESP32 device | `Authorization: Bearer <device token>` + `device_id` in the body. Token is shown once when the admin registers the device; only its SHA-256 hash is stored. |
+| Dashboard user | `Authorization: Bearer <Supabase access token>`. The server verifies it with Supabase and reads the role from `profiles`. |
+
+## Endpoints
+
+| Method | Path | Who | What |
+|---|---|---|---|
+| GET | `/api/health` | anyone | API + database status |
+| POST | `/api/readings` | device | Save one reading |
+| GET | `/api/me` | user | Own profile |
+| PATCH | `/api/me` | user | Change own `full_name` (role can't be changed) |
+| GET | `/api/settings` | user | Thresholds |
+| GET | `/api/devices` | user | Customer: own devices. Admin: all. Includes `online` and `latest` |
+| GET | `/api/devices/:id` | user | One device (404 if not yours) |
+| GET | `/api/devices/:id/readings?from=&to=&limit=` | user | Readings, oldest first. Default last 24 h |
+| GET | `/api/alerts?unread=true` | user | Alerts for visible devices |
+| PATCH | `/api/alerts/:id/read` | user | Mark alert read |
+| GET | `/api/reports/readings?device=&from=&to=&format=csv\|pdf` | user | Download report |
+| GET | `/api/admin/users` | admin | All users with device counts |
+| POST | `/api/admin/users` | admin | Create customer `{email, password, full_name}` |
+| GET | `/api/admin/devices` | admin | All devices with owner |
+| POST | `/api/admin/devices` | admin | Register `{device_id, device_name, location, user_id}` → returns `device_token` once |
+| PATCH | `/api/admin/devices/:id` | admin | Change name, location, owner, `is_active` |
+| POST | `/api/admin/devices/:id/token` | admin | Issue new token (old one stops working) |
+| GET | `/api/admin/readings?device=&from=&to=&limit=` | admin | Sensor data across devices |
+| GET | `/api/admin/statistics` | admin | Counts |
+| GET | `/api/admin/activity` | admin | Activity log |
+| PUT | `/api/admin/settings` | admin | Update thresholds |
+
+## POST /api/readings
+
+```bash
+curl -X POST http://localhost:4000/api/readings \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer YOUR_DEVICE_TOKEN" \
+  -d '{"device_id":"AQ-001","temperature":25.4,"tds":312,"ec":624,"sensor_error":null}'
+```
+
+Rules:
+- `temperature` −55..125 °C, `tds` 0..10000 ppm, `ec` 0..20000 µS/cm, numbers or `null`.
+- If a sensor fails, send `null` for its values and a `sensor_error` code: `TDS_NO_RESPONSE`, `TDS_OUT_OF_RANGE`, `TDS_ADC_SATURATED`, `TEMP_DISCONNECTED`, `TEMP_OUT_OF_RANGE`, `MULTIPLE`. Never send 0 for a failed reading.
+- Without `sensor_error`, `temperature` and `tds` are required.
+- Body limit 4 KB. Rate limit 120 requests/minute per IP (configurable).
+
+| Status | Meaning |
+|---|---|
+| 201 | Saved. Body: `{ ok, id, water_status, created_at }` |
+| 400 | Malformed JSON or invalid values (message explains) |
+| 401 | Missing token, unknown device or wrong token |
+| 403 | Device deactivated by admin |
+| 413 | Body too large |
+| 429 | Rate limit |
+| 500 | Server/database error; device should retry later |
+
+## Tests (21/21 passed against local Supabase, 2026-12-17)
+
+```bash
+npx supabase start                         # in repo root
+cd backend
+export TEST_SUPABASE_ANON_KEY=<anon key from `npx supabase status`>
+npm test
+```
+
+Covers: health, device registration (token only shown once, hash stored), duplicate device, admin-only endpoints refuse customers, missing/invalid JWT, valid reading + `last_seen`, invalid token / other device's token / unknown device / malformed JSON / out-of-range / missing TDS without error / too-large body, sensor error stored as null with exactly one alert, water status change alert, deactivated device, customer data isolation (devices, readings, reports, alerts), role cannot be changed via API, CSV + PDF export, statistics, settings validation, offline alert open/resolve without duplicates, token rotation.
+
+## Testing without hardware
+
+```bash
+npm run seed:dev                                       # local Supabase only; prints device tokens
+npm run simulate-device -- DEV-001 <token> 5           # SIMULATED values every 5 s
+npm run simulate-device -- DEV-002 <token> 5 tds-error # simulate a TDS fault
+```

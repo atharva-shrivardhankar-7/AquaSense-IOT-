@@ -1,0 +1,212 @@
+// Integration tests against a LOCAL Supabase (npx supabase start).
+// Run: npm test      (skips automatically if backend/.env doesn't point to localhost)
+//
+// Creates its own throwaway users/devices with a random suffix and deletes them afterwards.
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { createClient } from '@supabase/supabase-js';
+import 'dotenv/config';
+
+const isLocal = /^http:\/\/(127\.0\.0\.1|localhost)/.test(process.env.SUPABASE_URL || '');
+const skip = isLocal ? false : 'needs local Supabase (SUPABASE_URL=http://127.0.0.1:54321 in backend/.env)';
+
+let server, base, db, anon;
+const sfx = Math.random().toString(36).slice(2, 8);
+const PASSWORD = 'TestPassword123';
+const ctx = {};
+
+async function api(path, { token, method = 'GET', body, raw } = {}) {
+  const res = await fetch(base + path, {
+    method,
+    headers: { ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}), ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    body: raw ?? (body !== undefined ? JSON.stringify(body) : undefined),
+  });
+  const type = res.headers.get('content-type') || '';
+  return { status: res.status, headers: res.headers, json: type.includes('json') ? await res.json() : null, text: type.includes('json') ? null : await res.text() };
+}
+
+async function login(email) {
+  const client = createClient(process.env.SUPABASE_URL, process.env.TEST_SUPABASE_ANON_KEY || anon, { auth: { persistSession: false } });
+  const { data, error } = await client.auth.signInWithPassword({ email, password: PASSWORD });
+  if (error) throw error;
+  return data.session.access_token;
+}
+
+before(async () => {
+  if (skip) return;
+  process.env.OFFLINE_CHECK_INTERVAL_SECONDS = '3600';
+  const { createApp } = await import('../src/app.js');
+  db = (await import('../src/supabase.js')).db;
+  // The anon key is needed to log in as a normal user, like the browser does.
+  anon = process.env.TEST_SUPABASE_ANON_KEY;
+  if (!anon) throw new Error('Set TEST_SUPABASE_ANON_KEY (from `npx supabase status`) to run API tests.');
+
+  server = createApp().listen(0);
+  base = `http://127.0.0.1:${server.address().port}`;
+
+  for (const name of ['admin', 'c1', 'c2']) {
+    const { data, error } = await db.auth.admin.createUser({ email: `${name}-${sfx}@test.local`, password: PASSWORD, email_confirm: true, user_metadata: { full_name: name } });
+    if (error) throw error;
+    ctx[name] = { id: data.user.id, email: data.user.email };
+  }
+  await db.from('profiles').update({ role: 'admin' }).eq('id', ctx.admin.id);
+  for (const name of ['admin', 'c1', 'c2']) ctx[name].token = await login(ctx[name].email);
+});
+
+after(async () => {
+  if (skip) return;
+  server?.close();
+  for (const d of ctx.devices || []) await db.from('devices').delete().eq('id', d);
+  for (const name of ['admin', 'c1', 'c2']) if (ctx[name]) await db.auth.admin.deleteUser(ctx[name].id);
+});
+
+test('GET /api/health', { skip }, async () => {
+  const r = await api('/api/health');
+  assert.equal(r.status, 200);
+  assert.equal(r.json.status, 'ok');
+});
+
+test('admin registers two devices; token returned once, only hash stored', { skip }, async () => {
+  ctx.devices = [];
+  for (const [n, owner] of [['A', 'c1'], ['B', 'c2']]) {
+    const r = await api('/api/admin/devices', { token: ctx.admin.token, method: 'POST', body: { device_id: `T${n}-${sfx}`, device_name: `Tank ${n}`, user_id: ctx[owner].id } });
+    assert.equal(r.status, 201, JSON.stringify(r.json));
+    assert.equal(r.json.device_token.length, 64);
+    ctx[`dev${n}`] = { ...r.json.device, token: r.json.device_token };
+    ctx.devices.push(r.json.device.id);
+    const { data } = await db.from('devices').select('device_token_hash').eq('id', r.json.device.id).single();
+    assert.notEqual(data.device_token_hash, r.json.device_token);
+  }
+  const dup = await api('/api/admin/devices', { token: ctx.admin.token, method: 'POST', body: { device_id: `TA-${sfx}`, device_name: 'dup' } });
+  assert.equal(dup.status, 409);
+});
+
+test('customer cannot use admin endpoints', { skip }, async () => {
+  for (const path of ['/api/admin/users', '/api/admin/devices', '/api/admin/statistics']) {
+    assert.equal((await api(path, { token: ctx.c1.token })).status, 403, path);
+  }
+  const r = await api('/api/admin/devices', { token: ctx.c1.token, method: 'POST', body: { device_id: `X-${sfx}`, device_name: 'x' } });
+  assert.equal(r.status, 403);
+});
+
+test('no token / bad token → 401', { skip }, async () => {
+  assert.equal((await api('/api/devices')).status, 401);
+  assert.equal((await api('/api/devices', { token: 'not-a-jwt' })).status, 401);
+});
+
+test('POST /api/readings: valid reading saved, last_seen updated', { skip }, async () => {
+  const r = await api('/api/readings', { token: ctx.devA.token, method: 'POST', body: { device_id: ctx.devA.device_id, temperature: 25.5, tds: 320, ec: 640, sensor_error: null } });
+  assert.equal(r.status, 201, JSON.stringify(r.json));
+  assert.equal(r.json.water_status, 'Normal');
+  const { data } = await db.from('devices').select('last_seen').eq('id', ctx.devA.id).single();
+  assert.ok(data.last_seen);
+});
+
+test('POST /api/readings: rejects bad token, wrong device, malformed, out of range, fake zeros', { skip }, async () => {
+  const good = { device_id: ctx.devA.device_id, temperature: 25, tds: 300, ec: 600 };
+  assert.equal((await api('/api/readings', { method: 'POST', body: good })).status, 401, 'no token');
+  assert.equal((await api('/api/readings', { token: 'x'.repeat(64), method: 'POST', body: good })).status, 401, 'wrong token');
+  assert.equal((await api('/api/readings', { token: ctx.devB.token, method: 'POST', body: good })).status, 401, 'other device token');
+  assert.equal((await api('/api/readings', { token: ctx.devA.token, method: 'POST', body: { ...good, device_id: 'NOPE-404' } })).status, 401, 'unknown device');
+  assert.equal((await api('/api/readings', { token: ctx.devA.token, method: 'POST', raw: '{bad json', body: '' })).status, 400, 'malformed');
+  assert.equal((await api('/api/readings', { token: ctx.devA.token, method: 'POST', body: { ...good, temperature: 999 } })).status, 400, 'range');
+  assert.equal((await api('/api/readings', { token: ctx.devA.token, method: 'POST', body: { ...good, tds: null } })).status, 400, 'null tds without error');
+  assert.equal((await api('/api/readings', { token: ctx.devA.token, method: 'POST', body: { ...good, pad: 'x'.repeat(10000) } })).status, 413, 'too large');
+});
+
+test('sensor error stored as null + one alert only (no duplicates)', { skip }, async () => {
+  const bad = { device_id: ctx.devA.device_id, temperature: 25, tds: null, ec: null, sensor_error: 'TDS_NO_RESPONSE' };
+  for (let i = 0; i < 3; i++) {
+    const r = await api('/api/readings', { token: ctx.devA.token, method: 'POST', body: bad });
+    assert.equal(r.status, 201);
+    assert.equal(r.json.water_status, 'Sensor error');
+  }
+  const { data } = await db.from('device_alerts').select('id').eq('device_id', ctx.devA.id).eq('alert_type', 'sensor_error').is('resolved_at', null);
+  assert.equal(data.length, 1);
+  // Valid reading again resolves it
+  await api('/api/readings', { token: ctx.devA.token, method: 'POST', body: { device_id: ctx.devA.device_id, temperature: 25, tds: 300, ec: 600 } });
+  const { data: open } = await db.from('device_alerts').select('id').eq('device_id', ctx.devA.id).eq('alert_type', 'sensor_error').is('resolved_at', null);
+  assert.equal(open.length, 0);
+});
+
+test('water status change alert', { skip }, async () => {
+  await api('/api/readings', { token: ctx.devA.token, method: 'POST', body: { device_id: ctx.devA.device_id, temperature: 25, tds: 900, ec: 1800 } });
+  const { data } = await db.from('device_alerts').select('message').eq('device_id', ctx.devA.id).eq('alert_type', 'water_status').is('resolved_at', null);
+  assert.equal(data.length, 1);
+  assert.match(data[0].message, /Normal → Check water/);
+});
+
+test('deactivated device → 403', { skip }, async () => {
+  const p = await api(`/api/admin/devices/${ctx.devB.id}`, { token: ctx.admin.token, method: 'PATCH', body: { is_active: false } });
+  assert.equal(p.status, 200);
+  const r = await api('/api/readings', { token: ctx.devB.token, method: 'POST', body: { device_id: ctx.devB.device_id, temperature: 25, tds: 300 } });
+  assert.equal(r.status, 403);
+  await api(`/api/admin/devices/${ctx.devB.id}`, { token: ctx.admin.token, method: 'PATCH', body: { is_active: true } });
+});
+
+test('customer data isolation', { skip }, async () => {
+  const c1 = await api('/api/devices', { token: ctx.c1.token });
+  assert.deepEqual(c1.json.devices.map((d) => d.device_id), [ctx.devA.device_id]);
+  const c2 = await api('/api/devices', { token: ctx.c2.token });
+  assert.deepEqual(c2.json.devices.map((d) => d.device_id), [ctx.devB.device_id]);
+  assert.equal((await api(`/api/devices/${ctx.devB.id}`, { token: ctx.c1.token })).status, 404);
+  assert.equal((await api(`/api/devices/${ctx.devB.id}/readings`, { token: ctx.c1.token })).status, 404);
+  assert.equal((await api(`/api/reports/readings?device=${ctx.devB.id}`, { token: ctx.c1.token })).status, 404);
+  const own = await api(`/api/devices/${ctx.devA.id}/readings`, { token: ctx.c1.token });
+  assert.equal(own.status, 200);
+  assert.ok(own.json.readings.length >= 5);
+  const alerts = await api('/api/alerts', { token: ctx.c2.token });
+  assert.equal(alerts.json.alerts.filter((a) => a.device.id === ctx.devA.id).length, 0);
+});
+
+test('customer cannot change own role via PATCH /api/me', { skip }, async () => {
+  const r = await api('/api/me', { token: ctx.c1.token, method: 'PATCH', body: { full_name: 'New Name', role: 'admin' } });
+  assert.equal(r.status, 200);
+  assert.equal(r.json.user.role, 'customer');
+  assert.equal(r.json.user.full_name, 'New Name');
+});
+
+test('reports: CSV and PDF', { skip }, async () => {
+  const csv = await api(`/api/reports/readings?device=${ctx.devA.id}&format=csv`, { token: ctx.c1.token });
+  assert.equal(csv.status, 200);
+  assert.match(csv.headers.get('content-type'), /text\/csv/);
+  const lines = csv.text.trim().split('\n');
+  assert.equal(lines[0], 'device_id,created_at,temperature,tds,ec,water_status,sensor_error');
+  assert.ok(lines.length >= 6);
+  assert.ok(lines.some((l) => l.endsWith(',,,Sensor error,TDS_NO_RESPONSE')), 'invalid reading exported as empty, not 0');
+  const pdf = await fetch(`${base}/api/reports/readings?device=${ctx.devA.id}&format=pdf`, { headers: { Authorization: `Bearer ${ctx.c1.token}` } });
+  assert.equal(pdf.status, 200);
+  const buf = Buffer.from(await pdf.arrayBuffer());
+  assert.equal(buf.subarray(0, 5).toString(), '%PDF-');
+});
+
+test('admin statistics, users, settings validation', { skip }, async () => {
+  const s = await api('/api/admin/statistics', { token: ctx.admin.token });
+  assert.equal(s.status, 200);
+  assert.ok(s.json.statistics.devices >= 2);
+  const u = await api('/api/admin/users', { token: ctx.admin.token });
+  assert.ok(u.json.users.find((x) => x.id === ctx.c1.id).devices === 1);
+  const bad = await api('/api/admin/settings', { token: ctx.admin.token, method: 'PUT', body: { tds_max: 500, temp_min: 30, temp_max: 20, offline_after_seconds: 60 } });
+  assert.equal(bad.status, 400);
+});
+
+test('offline check opens one alert, a new reading resolves it', { skip }, async () => {
+  const { checkOfflineDevices } = await import('../src/lib/alerts.js');
+  await db.from('devices').update({ last_seen: new Date(Date.now() - 3600e3).toISOString() }).eq('id', ctx.devA.id);
+  await checkOfflineDevices();
+  await checkOfflineDevices();
+  const q = () => db.from('device_alerts').select('id').eq('device_id', ctx.devA.id).eq('alert_type', 'offline').is('resolved_at', null);
+  assert.equal((await q()).data.length, 1);
+  const d = await api(`/api/devices/${ctx.devA.id}`, { token: ctx.c1.token });
+  assert.equal(d.json.device.online, false);
+  await api('/api/readings', { token: ctx.devA.token, method: 'POST', body: { device_id: ctx.devA.device_id, temperature: 25, tds: 300, ec: 600 } });
+  assert.equal((await q()).data.length, 0);
+});
+
+test('token rotation: old token stops working', { skip }, async () => {
+  const r = await api(`/api/admin/devices/${ctx.devB.id}/token`, { token: ctx.admin.token, method: 'POST' });
+  assert.equal(r.status, 200);
+  const body = { device_id: ctx.devB.device_id, temperature: 25, tds: 300 };
+  assert.equal((await api('/api/readings', { token: ctx.devB.token, method: 'POST', body })).status, 401);
+  assert.equal((await api('/api/readings', { token: r.json.device_token, method: 'POST', body })).status, 201);
+});

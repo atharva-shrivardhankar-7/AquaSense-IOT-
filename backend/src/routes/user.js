@@ -1,0 +1,132 @@
+// Routes for any logged-in user (customer or admin).
+// Customers only ever get their own devices; admins get everything.
+import { Router } from 'express';
+import { db } from '../supabase.js';
+import { requireUser } from '../middleware/auth.js';
+import { asyncRoute, check, getSettings, withOnline, assertUuid, parseRange, HttpError, logActivity } from '../lib/helpers.js';
+import { readingsToCsv, readingsToPdf } from '../lib/report.js';
+
+const router = Router();
+router.use(requireUser);
+
+const DEVICE_COLUMNS = 'id, device_id, user_id, device_name, location, is_active, last_seen, created_at';
+
+// Loads a device the current user may see, or throws 404.
+// (404 rather than 403 so customers can't probe other customers' devices.)
+export async function getVisibleDevice(user, id) {
+  assertUuid(id, 'device id');
+  let q = db.from('devices').select(DEVICE_COLUMNS).eq('id', id);
+  if (user.role !== 'admin') q = q.eq('user_id', user.id);
+  const device = check(await q.maybeSingle());
+  if (!device) throw new HttpError(404, 'Device not found.');
+  return device;
+}
+
+export async function latestReading(deviceId) {
+  const rows = check(
+    await db.from('readings').select('temperature, tds, ec, water_status, sensor_error, created_at')
+      .eq('device_id', deviceId).order('created_at', { ascending: false }).limit(1),
+  );
+  return rows[0] || null;
+}
+
+// ---------- profile ----------
+router.get('/me', (req, res) => res.json({ user: req.user }));
+
+router.patch('/me', asyncRoute(async (req, res) => {
+  const name = typeof req.body?.full_name === 'string' ? req.body.full_name.trim() : '';
+  if (!name || name.length > 100) throw new HttpError(400, 'full_name must be 1–100 characters.');
+  // Only full_name can change here. Role is never accepted from the browser.
+  const user = check(await db.from('profiles').update({ full_name: name }).eq('id', req.user.id)
+    .select('id, full_name, email, role, created_at').single());
+  await logActivity(req.user.id, 'profile.update', 'Updated profile name');
+  res.json({ user });
+}));
+
+router.post('/me/login-event', asyncRoute(async (req, res) => {
+  await logActivity(req.user.id, 'auth.login', `${req.user.role === 'admin' ? 'Admin' : 'Customer'} logged in`);
+  res.json({ ok: true });
+}));
+
+// ---------- settings (thresholds, read-only here) ----------
+router.get('/settings', asyncRoute(async (req, res) => {
+  res.json({ settings: await getSettings() });
+}));
+
+// ---------- devices ----------
+router.get('/devices', asyncRoute(async (req, res) => {
+  let q = db.from('devices').select(DEVICE_COLUMNS).order('device_id');
+  if (req.user.role !== 'admin') q = q.eq('user_id', req.user.id);
+  const devices = check(await q);
+  const settings = await getSettings();
+  const out = await Promise.all(devices.map(async (d) => ({ ...withOnline(d, settings), latest: await latestReading(d.id) })));
+  res.json({ devices: out });
+}));
+
+router.get('/devices/:id', asyncRoute(async (req, res) => {
+  const device = await getVisibleDevice(req.user, req.params.id);
+  const settings = await getSettings();
+  res.json({ device: { ...withOnline(device, settings), latest: await latestReading(device.id) } });
+}));
+
+router.get('/devices/:id/readings', asyncRoute(async (req, res) => {
+  const device = await getVisibleDevice(req.user, req.params.id);
+  const range = parseRange(req.query);
+  const readings = check(
+    await db.from('readings').select('id, temperature, tds, ec, water_status, sensor_error, created_at')
+      .eq('device_id', device.id).gte('created_at', range.from).lte('created_at', range.to)
+      .order('created_at', { ascending: false }).limit(range.limit),
+  );
+  res.json({ range, readings: readings.reverse() }); // oldest first, for charts
+}));
+
+// ---------- alerts ----------
+router.get('/alerts', asyncRoute(async (req, res) => {
+  let deviceIds = null;
+  if (req.user.role !== 'admin') {
+    deviceIds = check(await db.from('devices').select('id').eq('user_id', req.user.id)).map((d) => d.id);
+    if (!deviceIds.length) return res.json({ alerts: [] });
+  }
+  let q = db.from('device_alerts')
+    .select('id, alert_type, message, severity, is_read, resolved_at, created_at, device:devices(id, device_id, device_name)')
+    .order('created_at', { ascending: false }).limit(200);
+  if (deviceIds) q = q.in('device_id', deviceIds);
+  if (req.query.unread === 'true') q = q.eq('is_read', false);
+  res.json({ alerts: check(await q) });
+}));
+
+router.patch('/alerts/:id/read', asyncRoute(async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id)) throw new HttpError(400, 'Invalid alert id.');
+  const alert = check(await db.from('device_alerts').select('id, device_id').eq('id', id).maybeSingle());
+  if (!alert) throw new HttpError(404, 'Alert not found.');
+  await getVisibleDevice(req.user, alert.device_id); // 404 if not theirs
+  check(await db.from('device_alerts').update({ is_read: true }).eq('id', id));
+  res.json({ ok: true });
+}));
+
+// ---------- reports: GET /api/reports/readings?device=<uuid>&from=&to=&format=csv|pdf ----------
+router.get('/reports/readings', asyncRoute(async (req, res) => {
+  const device = await getVisibleDevice(req.user, String(req.query.device || ''));
+  const range = parseRange(req.query, 20000);
+  if (!req.query.limit) range.limit = 20000;
+  const format = req.query.format === 'pdf' ? 'pdf' : 'csv';
+  const rows = check(
+    await db.from('readings').select('temperature, tds, ec, water_status, sensor_error, created_at')
+      .eq('device_id', device.id).gte('created_at', range.from).lte('created_at', range.to)
+      .order('created_at', { ascending: false }).limit(range.limit),
+  );
+  const name = `aquasense-${device.device_id}-${range.from.slice(0, 10)}-to-${range.to.slice(0, 10)}`;
+  await logActivity(req.user.id, 'report.export', `Exported ${format.toUpperCase()} for ${device.device_id} (${rows.length} readings)`);
+
+  if (format === 'csv') {
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="${name}.csv"`);
+    return res.send(readingsToCsv(device, rows));
+  }
+  res.setHeader('Content-Type', 'application/pdf');
+  res.setHeader('Content-Disposition', `attachment; filename="${name}.pdf"`);
+  readingsToPdf(res, device, rows, range);
+}));
+
+export default router;
