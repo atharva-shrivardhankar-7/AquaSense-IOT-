@@ -1,6 +1,8 @@
 -- Database tests for AquaSense (Phase 2).
 -- Run locally with:  npx supabase test db
 -- Everything runs inside a transaction and is rolled back at the end.
+-- Counts for the admin are limited to this test's own rows, so the tests
+-- also pass on a database that already has other data (e.g. after seed:dev).
 begin;
 create extension if not exists pgtap with schema extensions;
 select plan(24);
@@ -12,7 +14,7 @@ insert into auth.users (id, email, raw_user_meta_data) values
   ('00000000-0000-0000-0000-0000000000c2', 'c2@test.local',    '{"full_name":"Customer Two"}');
 
 -- 1–2: profiles are created by the trigger, always as customer (metadata role ignored)
-select is((select count(*)::int from public.profiles), 3, 'trigger creates a profile per auth user');
+select is((select count(*)::int from public.profiles where email like '%@test.local'), 3, 'trigger creates a profile per auth user');
 select is((select role from public.profiles where email = 'c1@test.local'), 'customer',
           'sign-up metadata cannot make a user admin');
 
@@ -80,8 +82,8 @@ select is((select count(*)::int from public.readings), 1, 'customer 2 sees only 
 
 -- ---------- as admin ----------
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated"}', true);
-select is((select count(*)::int from public.devices), 3, 'admin sees all devices');                       -- 21
-select is((select count(*)::int from public.readings), 3, 'admin sees all readings');                     -- 22
+select is((select count(*)::int from public.devices where device_id like 'AQ-T%'), 3, 'admin sees all devices');                       -- 21
+select is((select count(*)::int from public.readings r join public.devices d on d.id = r.device_id where d.device_id like 'AQ-T%'), 3, 'admin sees all readings');                     -- 22
 
 -- ---------- anonymous ----------
 reset role;
