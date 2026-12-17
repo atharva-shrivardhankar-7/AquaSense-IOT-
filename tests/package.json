@@ -1,0 +1,7 @@
+{
+  "name": "aquasense-ui-tests",
+  "private": true,
+  "type": "module",
+  "scripts": { "test:ui": "node ui-smoke.mjs" },
+  "devDependencies": { "playwright-core": "^1.66.0" }
+}

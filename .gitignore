@@ -1,0 +1,20 @@
+# Dependencies and builds
+node_modules/
+dist/
+
+# Secrets: never commit these
+.env
+.env.*
+!.env.example
+
+# UI test screenshots
+tests/shots/
+
+# Firmware build output (Phase 6)
+.pio/
+
+# OS / editor
+.DS_Store
+.vscode/*
+.idea/
+*.log
