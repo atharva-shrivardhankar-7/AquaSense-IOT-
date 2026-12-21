@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1400" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="sea" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0ea5b7"/>
+      <stop offset="0.35" stop-color="#0a5f86"/>
+      <stop offset="0.7" stop-color="#073b63"/>
+      <stop offset="1" stop-color="#041a33"/>
+    </linearGradient>
+    <radialGradient id="sun" cx="0.62" cy="0" r="0.75">
+      <stop offset="0" stop-color="#e0fbff" stop-opacity="0.75"/>
+      <stop offset="0.35" stop-color="#67e8f9" stop-opacity="0.25"/>
+      <stop offset="1" stop-color="#67e8f9" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="ray" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.35"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="wave" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#22d3ee" stop-opacity="0.35"/>
+      <stop offset="1" stop-color="#0e7490" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="bubble" cx="0.35" cy="0.3" r="0.7">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.9"/>
+      <stop offset="0.25" stop-color="#cffafe" stop-opacity="0.35"/>
+      <stop offset="1" stop-color="#a5f3fc" stop-opacity="0.05"/>
+    </radialGradient>
+    <filter id="soft"><feGaussianBlur stdDeviation="18"/></filter>
+    <filter id="blur4"><feGaussianBlur stdDeviation="4"/></filter>
+  </defs>
+  <rect width="1200" height="1400" fill="url(#sea)"/>
+  <rect width="1200" height="1400" fill="url(#sun)"/>
+  <!-- light rays -->
+  <g filter="url(#soft)" opacity="0.9">
+    <polygon points="640,0 760,0 1020,1100 760,1100" fill="url(#ray)"/>
+    <polygon points="470,0 560,0 620,1000 380,1000" fill="url(#ray)"/>
+    <polygon points="840,0 900,0 1250,900 1080,900" fill="url(#ray)"/>
+    <polygon points="250,0 320,0 180,850 20,850" fill="url(#ray)" opacity="0.6"/>
+  </g>
+  <!-- surface caustics -->
+  <g fill="none" stroke="#e0fbff" stroke-opacity="0.22" stroke-width="3" filter="url(#blur4)">
+    <path d="M0 70 C120 40 220 110 340 75 S560 30 680 80 900 120 1020 70 1160 40 1200 60"/>
+    <path d="M0 140 C150 110 240 170 380 140 S600 100 720 150 940 180 1060 130 1170 110 1200 125"/>
+  </g>
+  <!-- layered waves -->
+  <path d="M0 980 C200 930 330 1030 560 990 S900 920 1200 990 V1400 H0Z" fill="url(#wave)"/>
+  <path d="M0 1110 C240 1060 420 1160 640 1110 S980 1050 1200 1120 V1400 H0Z" fill="#06304f" opacity="0.75"/>
+  <path d="M0 1230 C260 1190 460 1270 700 1230 S1020 1180 1200 1240 V1400 H0Z" fill="#041f38" opacity="0.9"/>
+  <!-- sensor probe silhouette -->
+  <g opacity="0.55" transform="translate(860 690)">
+    <rect x="-6" y="-700" width="12" height="640" fill="#0b2a47"/>
+    <rect x="-26" y="-70" width="52" height="150" rx="16" fill="#0b2a47"/>
+    <rect x="-12" y="80" width="24" height="60" rx="8" fill="#0b2a47"/>
+    <circle cx="0" cy="0" r="8" fill="#5eead4"/>
+    <circle cx="0" cy="0" r="22" fill="none" stroke="#5eead4" stroke-opacity="0.5" stroke-width="2"/>
+    <circle cx="0" cy="0" r="40" fill="none" stroke="#5eead4" stroke-opacity="0.25" stroke-width="2"/>
+  </g>
+  <!-- bubbles -->
+  <g fill="url(#bubble)" stroke="#e0fbff" stroke-opacity="0.35">
+    <circle cx="200" cy="900" r="26"/><circle cx="240" cy="820" r="12"/><circle cx="185" cy="760" r="8"/>
+    <circle cx="225" cy="690" r="16"/><circle cx="205" cy="610" r="6"/><circle cx="1010" cy="1010" r="20"/>
+    <circle cx="1040" cy="930" r="9"/><circle cx="995" cy="870" r="14"/><circle cx="1030" cy="790" r="5"/>
+    <circle cx="560" cy="1060" r="10"/><circle cx="585" cy="1000" r="6"/><circle cx="420" cy="560" r="7"/>
+    <circle cx="700" cy="460" r="5"/><circle cx="110" cy="420" r="9"/><circle cx="880" cy="380" r="7"/>
+  </g>
+  <!-- particles -->
+  <g fill="#e0fbff" opacity="0.45">
+    <circle cx="90" cy="300" r="1.6"/><circle cx="330" cy="380" r="1.2"/><circle cx="510" cy="250" r="1.8"/>
+    <circle cx="760" cy="300" r="1.2"/><circle cx="1110" cy="460" r="1.6"/><circle cx="640" cy="640" r="1.4"/>
+    <circle cx="300" cy="700" r="1.2"/><circle cx="980" cy="620" r="1.8"/><circle cx="460" cy="820" r="1.3"/>
+  </g>
+</svg>
