@@ -1,5 +1,7 @@
 # Deployment (Phase 7)
 
+> Hinglish step-by-step version: [DEPLOYMENT_HINGLISH.md](DEPLOYMENT_HINGLISH.md)
+
 Three parts go online. All use HTTPS.
 
 | Part | Suggested host | Folder |
