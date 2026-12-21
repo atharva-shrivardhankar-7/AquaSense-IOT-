@@ -4,6 +4,7 @@ import { useAuth } from '../auth/AuthContext.jsx';
 import { useOnline } from '../lib/useApi.js';
 import Icon from './icons.jsx';
 import logo from '../assets/logo.svg';
+import WaterWaves from './WaterWaves.jsx';
 
 const CUSTOMER_LINKS = [
   ['/app', 'Overview', 'home'],
@@ -102,7 +103,8 @@ export default function Layout({ area }) {
         <main className="content">
           {isHome && (
             <div className="welcome-banner">
-              <div>
+              <WaterWaves />
+              <div className="welcome-text">
                 <div className="welcome-kicker">{greeting()}</div>
                 <div className="welcome-title">{user?.full_name || 'Welcome back'}</div>
                 <div className="welcome-sub">

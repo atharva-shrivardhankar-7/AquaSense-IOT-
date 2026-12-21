@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { useApi } from '../../lib/useApi.js';
 import { PageHeader, StatCard, EmptyState, DataState, ConnectionBadge, WaterBadge } from '../../components/ui.jsx';
 import { formatAgo, fmt } from '../../components/format.js';
+import { LivePanel } from '../../components/LiveWaveform.jsx';
 
 export default function Overview() {
   const res = useApi('/api/devices', { interval: 5000 });
@@ -18,6 +19,8 @@ export default function Overview() {
           <StatCard label="Online" value={`${devices.filter((d) => d.online).length} / ${devices.length}`} />
           <StatCard label="Unread alerts" value={alerts.data ? alerts.data.alerts.length : null} />
         </div>
+
+        <LivePanel device={devices.find((d) => d.online) || devices[0]} />
 
         <h2>My devices</h2>
         <div className="grid two">
