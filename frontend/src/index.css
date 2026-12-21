@@ -107,10 +107,14 @@ code { font-size: 0.85em; background: #eef3f8; padding: 1px 5px; border-radius: 
 .backdrop { display: none; }
 
 .welcome-banner {
-  position: relative; overflow: hidden; border-radius: 18px; padding: 26px 30px; margin-bottom: 24px; color: #fff;
-  background: url('./assets/wave-banner.svg') center / cover no-repeat, var(--navy);
-  box-shadow: var(--shadow-lg);
+  position: relative; overflow: hidden; border-radius: 18px; padding: 28px 30px 56px; margin-bottom: 24px; color: #fff; min-height: 170px;
+  background:
+    radial-gradient(600px 220px at 85% -20%, rgba(56, 189, 248, 0.35), transparent 70%),
+    linear-gradient(135deg, #041a33 0%, #062a45 45%, #0a4a6e 100%);
+  box-shadow: var(--shadow-lg), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  isolation: isolate;
 }
+.welcome-text { position: relative; z-index: 2; }
 .welcome-kicker { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.12em; color: #99f6e4; font-weight: 700; }
 .welcome-title { font-size: 1.55rem; font-weight: 800; letter-spacing: -0.02em; margin: 4px 0; }
 .welcome-sub { color: #cfe8f3; max-width: 520px; }
@@ -243,6 +247,109 @@ select.input { cursor: pointer; }
 .edit-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; margin-bottom: 10px; }
 label.check { flex-direction: row; align-items: center; gap: 8px; }
 .recharts-cartesian-grid line { stroke: #e8eef4; }
+
+/* ---------- Animated water (banner) ---------- */
+.water-waves { position: absolute; inset: 0; z-index: 1; pointer-events: none; overflow: hidden; }
+.ww-glow {
+  position: absolute; inset: -40% -10% auto auto; width: 60%; height: 140%;
+  background: radial-gradient(closest-side, rgba(34, 211, 238, 0.25), transparent);
+  animation: ww-glow 9s ease-in-out infinite alternate;
+}
+.ww-svg { position: absolute; left: 0; bottom: 0; width: 200%; height: 100%; }
+.ww-layer { will-change: transform; animation: ww-slide linear infinite; }
+.ww-layer.w1 { animation-duration: 22s; opacity: 0.7; }
+.ww-layer.w2 { animation-duration: 16s; animation-direction: reverse; opacity: 0.75; }
+.ww-layer.w3 { animation-duration: 12s; opacity: 0.85; }
+.ww-layer.w4 { animation-duration: 9s; animation-direction: reverse; }
+.ww-crest { fill: none; stroke: rgba(207, 250, 254, 0.45); stroke-width: 1.5; filter: drop-shadow(0 0 4px rgba(34, 211, 238, 0.8)); }
+.ww-layer.w1 .ww-crest, .ww-layer.w2 .ww-crest { stroke: rgba(207, 250, 254, 0.25); }
+@keyframes ww-slide { from { transform: translateX(0); } to { transform: translateX(-1200px); } }
+@keyframes ww-glow { from { transform: translate(0, 0) scale(1); opacity: 0.7; } to { transform: translate(-8%, 10%) scale(1.15); opacity: 1; } }
+.ww-ripples span {
+  position: absolute; width: 90px; height: 26px; margin: -13px 0 0 -45px; border-radius: 50%;
+  border: 1.5px solid rgba(165, 243, 252, 0.55); box-shadow: 0 0 12px rgba(34, 211, 238, 0.35), inset 0 0 8px rgba(34, 211, 238, 0.25);
+  transform: scale(0.1); opacity: 0; animation: ww-ripple 6s ease-out infinite;
+}
+@keyframes ww-ripple { 0% { transform: scale(0.1); opacity: 0; } 15% { opacity: 0.9; } 100% { transform: scale(1.6); opacity: 0; } }
+.ww-particles span {
+  position: absolute; bottom: -10px; border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #fff, rgba(165, 243, 252, 0.6) 45%, rgba(34, 211, 238, 0.1));
+  box-shadow: 0 0 6px rgba(165, 243, 252, 0.7); animation: ww-rise linear infinite; opacity: 0;
+}
+@keyframes ww-rise {
+  0% { transform: translate(0, 0); opacity: 0; } 10% { opacity: 0.9; }
+  50% { transform: translate(10px, -110px); } 90% { opacity: 0.6; }
+  100% { transform: translate(-6px, -230px); opacity: 0; }
+}
+
+/* ---------- Live waveform ---------- */
+.live-panel {
+  position: relative; overflow: hidden; border-radius: 18px; padding: 20px; margin-bottom: 18px; color: #e0f2fe;
+  background:
+    radial-gradient(500px 200px at 0% 0%, rgba(34, 211, 238, 0.14), transparent 70%),
+    radial-gradient(500px 220px at 100% 100%, rgba(20, 184, 166, 0.16), transparent 70%),
+    linear-gradient(160deg, #041a33, #062a45 60%, #073b5c);
+  box-shadow: var(--shadow-lg), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+.grid + .live-panel, .stale + .live-panel, .grid.stats + .live-panel { margin-top: 18px; }
+.live-panel-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+.live-panel-head h3 { color: #fff; margin: 0; }
+.live-panel-sub { color: #8fb6cf; }
+.live-panel-grid { gap: 14px; }
+.waveform {
+  --wf: #22d3ee; --wf-soft: rgba(34, 211, 238, 0.35);
+  border-radius: 14px; padding: 14px 16px 10px; background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(165, 243, 252, 0.14); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 10px 30px -18px rgba(0, 0, 0, 0.6);
+}
+.waveform.wf-teal { --wf: #2dd4bf; --wf-soft: rgba(45, 212, 191, 0.35); }
+.waveform.is-offline { --wf: #64748b; --wf-soft: rgba(100, 116, 139, 0.25); }
+.wf-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+.wf-label { font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.1em; color: #8fb6cf; font-weight: 700; }
+.wf-value { font-size: 1.8rem; font-weight: 800; color: #fff; letter-spacing: -0.02em; text-shadow: 0 0 18px var(--wf-soft); }
+.is-offline .wf-value { color: #94a3b8; text-shadow: none; }
+.wf-unit { font-size: 0.9rem; font-weight: 500; color: #8fb6cf; }
+.wf-status { display: inline-flex; align-items: center; gap: 6px; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; padding: 4px 10px; border-radius: 999px; }
+.wf-status.live { color: #86efac; background: rgba(34, 197, 94, 0.14); border: 1px solid rgba(134, 239, 172, 0.25); }
+.wf-status.off { color: #fca5a5; background: rgba(239, 68, 68, 0.14); border: 1px solid rgba(252, 165, 165, 0.25); }
+.wf-dot { width: 7px; height: 7px; border-radius: 50%; background: #4ade80; animation: pulse 1.6s infinite; }
+.wf-plot { position: relative; height: 130px; margin-top: 8px; }
+.wf-plot svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.wf-grid { stroke: rgba(165, 243, 252, 0.08); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.wf-stop-a { stop-color: var(--wf); stop-opacity: 0.4; }
+.wf-stop-b { stop-color: var(--wf); stop-opacity: 0; }
+.wf-line { fill: none; stroke: var(--wf); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 6px var(--wf-soft)); }
+.is-offline .wf-line { stroke-dasharray: 6 6; filter: none; }
+.is-offline .wf-area { opacity: 0.4; }
+.wf-shift { animation: wf-shift 0.9s cubic-bezier(0.22, 0.8, 0.3, 1); }
+@keyframes wf-shift { from { transform: translateX(var(--wf-step)); } to { transform: translateX(0); } }
+.wf-head-dot {
+  position: absolute; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; background: #fff;
+  box-shadow: 0 0 0 3px var(--wf-soft), 0 0 14px var(--wf); animation: wf-ping 2s ease-out infinite;
+}
+@keyframes wf-ping { 0% { box-shadow: 0 0 0 0 var(--wf-soft), 0 0 14px var(--wf); } 100% { box-shadow: 0 0 0 14px transparent, 0 0 14px var(--wf); } }
+.wf-offline {
+  position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; text-align: center;
+  background: rgba(4, 26, 51, 0.55); border-radius: 10px; font-size: 0.82rem; color: #cbd5e1;
+}
+.wf-offline strong { color: #fca5a5; font-size: 0.95rem; }
+.wf-empty { position: absolute; inset: 0; display: grid; place-items: center; color: #8fb6cf; font-size: 0.85rem; text-align: center; }
+.wf-empty.static { position: static; padding: 28px 10px; }
+.wf-foot { display: flex; justify-content: space-between; font-size: 0.72rem; color: #7da3bd; margin-top: 6px; gap: 8px; }
+
+@media (max-width: 500px) {
+  .wf-plot { height: 110px; }
+  .wf-value { font-size: 1.5rem; }
+  .welcome-banner { padding-bottom: 48px; }
+}
+
+/* Respect "reduce motion": keep the look, stop the movement. */
+@media (prefers-reduced-motion: reduce) {
+  .ww-layer, .ww-glow, .ww-ripples span, .ww-particles span, .wf-shift, .wf-head-dot, .wf-dot, .pulse { animation: none !important; }
+  .ww-particles span { opacity: 0.5; transform: translateY(-80px); }
+  .ww-ripples span { opacity: 0.4; transform: scale(1); }
+  .action-btn { animation: none !important; }
+}
 
 /* ---------- Save feedback ---------- */
 .action-btn { min-width: 96px; transition: background 0.2s, filter 0.15s, transform 0.1s, box-shadow 0.15s; }

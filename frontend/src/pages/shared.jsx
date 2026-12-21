@@ -7,6 +7,7 @@ import { PageHeader, StatCard, StatusBadge, EmptyState, DataState, ErrorBox, Con
 import { formatTime, formatAgo, withLabels, fmt, makeRange } from '../components/format.js';
 import ReadingChart from '../components/ReadingChart.jsx';
 import RangePicker from '../components/RangePicker.jsx';
+import LiveWaveform from '../components/LiveWaveform.jsx';
 
 export function DeviceSelect({ devices, value, onChange }) {
   return (
@@ -71,6 +72,14 @@ export function LiveMonitoring() {
           <>
             <h2 className="device-title">{device.device_id} — {device.device_name}</h2>
             <LatestCards device={device} />
+            {rows.length > 0 && (
+              <div className="live-panel">
+                <div className="grid two live-panel-grid">
+                  <LiveWaveform readings={rows} metric="temperature" label="Temperature" unit="°C" tone="cyan" online={device.online} lastSeen={device.last_seen} />
+                  <LiveWaveform readings={rows} metric="tds" label="TDS" unit="ppm" tone="teal" online={device.online} lastSeen={device.last_seen} />
+                </div>
+              </div>
+            )}
             <div className="grid two">
               <div className="card"><h3>Temperature (last 60 readings)</h3>{rows.length ? <ReadingChart data={rows} dataKey="temperature" unit="°C" color="#2563eb" height={200} /> : <EmptyState title="No readings yet" />}</div>
               <div className="card"><h3>TDS (last 60 readings)</h3>{rows.length ? <ReadingChart data={rows} dataKey="tds" unit="ppm" height={200} /> : <EmptyState title="No readings yet" />}</div>
