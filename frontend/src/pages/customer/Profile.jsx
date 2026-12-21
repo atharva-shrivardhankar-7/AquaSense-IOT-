@@ -7,6 +7,10 @@ import { useAction, ActionButton, FormError } from '../../components/feedback.js
 import { formatTime } from '../../components/format.js';
 import { useApi } from '../../lib/useApi.js';
 
+// Public Telegram bot username (not a secret). Override with VITE_TELEGRAM_BOT_USERNAME.
+const BOT = (import.meta.env.VITE_TELEGRAM_BOT_USERNAME || 'WaterAq_Bot').replace(/^@/, '');
+const BOT_URL = `https://t.me/${BOT}`;
+
 export default function Profile() {
   const { user, setUser } = useAuth();
   const [name, setName] = useState(user.full_name);
@@ -64,9 +68,14 @@ export default function Profile() {
           {me.data && !telegramOn && (
             <div className="notice warn small">Telegram is not switched on for this server yet. Ask your administrator.</div>
           )}
+          <a className="tg-bot" href={BOT_URL} target="_blank" rel="noreferrer">
+            <span className="tg-ico" aria-hidden="true">✈</span>
+            <span className="tg-text"><strong>@{BOT}</strong><span className="muted small">AquaSense alerts bot</span></span>
+            <span className="btn small">Open bot</span>
+          </a>
           <ol className="muted small steps">
-            <li>In Telegram, open the AquaSense bot and press <strong>Start</strong> (ask your administrator for the bot name).</li>
-            <li>Open <strong>@userinfobot</strong>, press Start, and copy the number shown as your <strong>Id</strong>.</li>
+            <li>Open our bot <a href={BOT_URL} target="_blank" rel="noreferrer">@{BOT}</a> in Telegram and press <strong>Start</strong>.</li>
+            <li>Open <a href="https://t.me/userinfobot" target="_blank" rel="noreferrer">@userinfobot</a>, press Start, and copy the number shown as your <strong>Id</strong>.</li>
             <li>Paste it below and save. Leave it empty to stop Telegram alerts.</li>
           </ol>
           <label>Telegram chat ID<input className="input" inputMode="numeric" placeholder="123456789" value={chatId} onChange={(e) => setChatId(e.target.value)} /></label>
