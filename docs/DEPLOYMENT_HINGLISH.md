@@ -72,7 +72,7 @@ Kyun ye order? Vercel ko Render ka URL chahiye, aur Render ko Vercel ka URL chah
    | `CORS_ORIGIN` | abhi ke liye `http://localhost:5173` (Step 4 mein badlenge) |
    | `READINGS_RATE_LIMIT_PER_MIN` | `120` |
    | `OFFLINE_CHECK_INTERVAL_SECONDS` | `30` |
-   | `NODE_VERSION` | `20` |
+   | `NODE_VERSION` | `22` (20 se crash hota hai: Supabase library ko Node 22+ chahiye) |
 
    `PORT` mat daalna. Render khud deta hai aur code `process.env.PORT` use karta hai.
 5. **Advanced → Health Check Path**: `/api/health`
@@ -177,6 +177,7 @@ Output ka **last** `-----BEGIN CERTIFICATE-----` ... `-----END CERTIFICATE-----`
 |---|---|
 | Render deploy fail: `Missing environment variable SUPABASE_URL` | Render Environment mein variable add karo |
 | Render build fail: `Cannot find package.json` | Root Directory `backend` set nahi hai |
+| Render crash: `Node.js detected but native WebSocket not found` | `NODE_VERSION` = `22` karo (Environment mein), phir Manual Deploy → Deploy latest commit |
 | Vercel build fail / blank page | Root Directory `frontend` nahi hai, ya `VITE_` variables missing hain. Add karke Redeploy karo |
 | Login page pe "Supabase is not configured" | `VITE_SUPABASE_URL` / `VITE_SUPABASE_PUBLISHABLE_KEY` missing. Add karke **Redeploy** karo |
 | Login ke baad "Cannot reach the AquaSense server" | `VITE_API_URL` galat hai, ya Render pe `CORS_ORIGIN` mein Vercel URL nahi hai (ya end mein `/` laga diya) |

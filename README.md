@@ -23,7 +23,7 @@ ESP32 (TDS + DS18B20 + OLED) --HTTPS + device token--> Node.js/Express API --ser
 
 ## Run everything on your computer
 
-You need **Node.js 20+**, **Docker Desktop** (for local Supabase) and **Git**.
+You need **Node.js 22+**, **Docker Desktop** (for local Supabase) and **Git**.
 
 ```bash
 # 1. Database (from the repo root)

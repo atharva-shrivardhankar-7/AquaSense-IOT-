@@ -7,7 +7,7 @@ Three parts go online. All use HTTPS.
 | Part | Suggested host | Folder |
 |---|---|---|
 | Database + login | Supabase (hosted) | `supabase/` |
-| API | Render (or Railway / any Node 20+ host) | `backend/` |
+| API | Render (or Railway / any Node 22+ host) | `backend/` |
 | Dashboards | Vercel or Netlify | `frontend/` |
 
 Do them in this order.
@@ -39,6 +39,7 @@ The production project (`ljngsraoidynewdqiaxs`) is already connected: its URL an
    | `CORS_ORIGIN` | your frontend URL, e.g. `https://aquasense.vercel.app` (set after step 3) |
    | `READINGS_RATE_LIMIT_PER_MIN` | `120` |
    | `OFFLINE_CHECK_INTERVAL_SECONDS` | `30` |
+   | `NODE_VERSION` | `22` (Node 20 crashes: supabase-js realtime needs native WebSocket, Node 22+) |
    Render sets `PORT` itself.
 4. Deploy, then open `https://<your-api>.onrender.com/api/health` → `{"status":"ok","database":"ok"}`.
 
