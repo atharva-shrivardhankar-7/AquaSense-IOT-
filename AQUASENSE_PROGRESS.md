@@ -20,6 +20,14 @@ _Last updated: 2026-12-17 (end of Phase 7, software complete)_
 2. **TDS fault is UNRESOLVED.** TDS accuracy is not claimed. Run the investigation in `docs/FIRMWARE.md`.
 3. Nothing deployed to hosted Supabase/Render/Vercel yet. That needs your accounts and keys.
 
+## Update 2026-12-21 — production Supabase connected
+
+- Hosted project `ljngsraoidynewdqiaxs` URL + publishable key committed in `frontend/.env.production` (public values only).
+- Code now uses the new key format: `SUPABASE_SECRET_KEY` (sb_secret_…, backend/Render only) and `VITE_SUPABASE_PUBLISHABLE_KEY` (frontend). Legacy `SUPABASE_SERVICE_ROLE_KEY` / `VITE_SUPABASE_ANON_KEY` still work.
+- Verified on local Supabase with sb_secret_/sb_publishable_ keys: DB 24/24, API 22/22, E2E 39/39.
+- NOT verified: whether the migrations have been run on the hosted project (could not reach it from the build environment). Run both migration files in the SQL Editor.
+- The secret key is NOT in the repo. It was shared in chat, so rotating it in Supabase is recommended.
+
 ## Exact next task
 
 **Hardware step 1:** Flash the diagnostic build (`cd firmware && pio run -e esp32dev-diagnostic -t upload && pio device monitor`). Record raw mV in air, tap water and salt water, then follow the table in `docs/FIRMWARE.md` → "TDS fault investigation".
@@ -73,7 +81,7 @@ cd backend  && npm install && npm run dev           # API on :4000
 cd backend  && npm run seed:dev                     # LOCAL ONLY test users/devices + tokens
 cd backend  && npm run simulate-device -- DEV-001 <token> 5 [normal|tds-error|high-tds]
 cd backend  && npm run create-admin -- you@example.com            # promote a user to admin
-cd backend  && TEST_SUPABASE_ANON_KEY=<local anon key> npm test
+cd backend  && TEST_SUPABASE_PUBLISHABLE_KEY=<local sb_publishable_ key> npm test
 cd frontend && npm install && npm run dev           # dashboards on :5173
 cd frontend && npm run lint && npm run build
 cd tests    && npm install && npm run test:e2e      # needs API on :4000 and `npm run preview` on :4173
@@ -85,8 +93,8 @@ cd firmware && pio run -e esp32dev-diagnostic -t upload            # TDS investi
 
 | Where | Name | From |
 |---|---|---|
-| `backend/.env` | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` (secret), `CORS_ORIGIN`, `PORT` | Supabase → Project Settings |
-| `frontend/.env` | `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_API_URL` | Supabase + your API URL |
+| `backend/.env` | `SUPABASE_URL`, `SUPABASE_SECRET_KEY` (secret), `CORS_ORIGIN`, `PORT` | Supabase → Project Settings |
+| `frontend/.env` | `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, `VITE_API_URL` | Supabase + your API URL |
 | `firmware/include/secrets.h` | `WIFI_SSID`, `WIFI_PASSWORD`, `DEVICE_ID`, `DEVICE_TOKEN`, `API_URL`, `API_ROOT_CA` | your Wi-Fi, Admin → Device Management, your API host |
 | Render / Vercel | same as the `.env` files | DEPLOYMENT.md |
 

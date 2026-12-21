@@ -4,7 +4,13 @@
 import { createClient } from '@supabase/supabase-js';
 
 const url = import.meta.env.VITE_SUPABASE_URL;
-const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
+// Publishable key (sb_publishable_...) or the legacy anon key.
+const anonKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || import.meta.env.VITE_SUPABASE_ANON_KEY;
+
+// A secret key must never be in the browser; refuse to start with one.
+if (anonKey?.startsWith('sb_secret_')) {
+  throw new Error('A Supabase SECRET key is configured in the frontend. Use the publishable key instead.');
+}
 
 export const configMissing = !url || !anonKey;
 

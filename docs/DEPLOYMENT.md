@@ -18,7 +18,9 @@ Follow `docs/SUPABASE_SETUP.md` Option A. Run **both** migration files in order:
 1. `supabase/migrations/20261217000001_initial_schema.sql`
 2. `supabase/migrations/20261217000002_history_buckets.sql`
 
-Create your admin account and promote it (step 5 there). Keep the project URL, anon key and service role key ready.
+Create your admin account and promote it (step 5 there). Keep the project URL, publishable key (`sb_publishable_…`) and secret key (`sb_secret_…`) ready.
+
+The production project (`ljngsraoidynewdqiaxs`) is already connected: its URL and publishable key are committed in `frontend/.env.production` (public values). The secret key is **not** in the repo and must only be entered in Render.
 
 ## 2. API on Render
 
@@ -33,7 +35,7 @@ Create your admin account and promote it (step 5 there). Keep the project URL, a
    | Name | Value |
    |---|---|
    | `SUPABASE_URL` | your Supabase project URL |
-   | `SUPABASE_SERVICE_ROLE_KEY` | service role key (secret) |
+   | `SUPABASE_SECRET_KEY` | secret key `sb_secret_…` (never commit it) |
    | `CORS_ORIGIN` | your frontend URL, e.g. `https://aquasense.vercel.app` (set after step 3) |
    | `READINGS_RATE_LIMIT_PER_MIN` | `120` |
    | `OFFLINE_CHECK_INTERVAL_SECONDS` | `30` |
@@ -49,8 +51,8 @@ Create your admin account and promote it (step 5 there). Keep the project URL, a
 3. Environment variables:
    | Name | Value |
    |---|---|
-   | `VITE_SUPABASE_URL` | Supabase project URL |
-   | `VITE_SUPABASE_ANON_KEY` | anon / publishable key (public by design) |
+   | `VITE_SUPABASE_URL` | Supabase project URL. Optional: already in `frontend/.env.production` |
+   | `VITE_SUPABASE_PUBLISHABLE_KEY` | publishable key (public by design). Optional: already in `frontend/.env.production` |
    | `VITE_API_URL` | `https://<your-api>.onrender.com` |
 4. Deploy. `frontend/vercel.json` makes page refreshes on `/app/...` work. (Netlify: `frontend/public/_redirects` does the same.)
 5. Go back to Render and set `CORS_ORIGIN` to the Vercel URL, then redeploy the API.

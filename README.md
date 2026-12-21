@@ -28,18 +28,19 @@ You need **Node.js 20+**, **Docker Desktop** (for local Supabase) and **Git**.
 ```bash
 # 1. Database (from the repo root)
 npx supabase start            # first time takes a few minutes
-npx supabase status           # shows the local API URL, anon key and service_role key
+npx supabase status           # shows the local API URL, publishable key and secret key
 
 # 2. API
 cd backend
-cp .env.example .env          # set SUPABASE_URL=http://127.0.0.1:54321 and SUPABASE_SERVICE_ROLE_KEY=<local service_role key>
+cp .env.example .env          # set SUPABASE_URL=http://127.0.0.1:54321 and SUPABASE_SECRET_KEY=<local sb_secret_ key>
 npm install
 npm run seed:dev              # test accounts + devices, prints device tokens
 npm run dev                   # http://localhost:4000
 
 # 3. Dashboards (new terminal)
 cd frontend
-cp .env.example .env          # VITE_SUPABASE_URL=http://127.0.0.1:54321, VITE_SUPABASE_ANON_KEY=<local anon key>, VITE_API_URL=http://localhost:4000
+cp .env.example .env          # VITE_SUPABASE_URL=http://127.0.0.1:54321, VITE_SUPABASE_PUBLISHABLE_KEY=<local sb_publishable_ key>, VITE_API_URL=http://localhost:4000
+                              # (for `npm run build` locally, put these in .env.production.local instead: .env.production holds the hosted project)
 npm install
 npm run dev                   # http://localhost:5173
 
@@ -57,7 +58,7 @@ For the real ESP32 see [docs/FIRMWARE.md](docs/FIRMWARE.md). To put it online se
 | Command | What | Result (2026-12-17) |
 |---|---|---|
 | `npx supabase test db` | RLS + constraints (24 tests) | 24/24 pass |
-| `cd backend && npm test` | API unit + integration tests against local Supabase (set `TEST_SUPABASE_ANON_KEY`) | 22/22 pass |
+| `cd backend && npm test` | API unit + integration tests against local Supabase (set `TEST_SUPABASE_PUBLISHABLE_KEY`) | 22/22 pass |
 | `cd tests && npm install && npm run test:e2e` | Simulated device → API → Supabase → Chrome, 2 customers + admin, desktop + mobile | 39/39 pass |
 | `cd firmware && g++ -std=c++17 -I include test/host/test_water_math.cpp -o wm && ./wm` | Firmware calculations and fault detection | 14/14 pass |
 | `cd firmware && pio run` | ESP32 build | compiles |
@@ -65,7 +66,7 @@ For the real ESP32 see [docs/FIRMWARE.md](docs/FIRMWARE.md). To put it online se
 
 ## Security summary
 
-- The browser never sees the Supabase service role key. It uses the anon key, and RLS limits reads to the user's own devices.
+- The browser never sees the Supabase secret key. It uses the publishable key, and RLS limits reads to the user's own devices.
 - Admin rights come only from `profiles.role` in the database. A role sent by the browser or in sign-up data is ignored.
 - Device tokens are random 256-bit values. Only their SHA-256 hash is stored, and they are compared in constant time.
 - The API has a 4 KB body limit, rate limiting on `/api/readings`, strict validation, and gives no stack traces to clients.

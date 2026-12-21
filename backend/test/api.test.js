@@ -26,7 +26,7 @@ async function api(path, { token, method = 'GET', body, raw } = {}) {
 }
 
 async function login(email) {
-  const client = createClient(process.env.SUPABASE_URL, process.env.TEST_SUPABASE_ANON_KEY || anon, { auth: { persistSession: false } });
+  const client = createClient(process.env.SUPABASE_URL, anon, { auth: { persistSession: false } });
   const { data, error } = await client.auth.signInWithPassword({ email, password: PASSWORD });
   if (error) throw error;
   return data.session.access_token;
@@ -38,8 +38,8 @@ before(async () => {
   const { createApp } = await import('../src/app.js');
   db = (await import('../src/supabase.js')).db;
   // The anon key is needed to log in as a normal user, like the browser does.
-  anon = process.env.TEST_SUPABASE_ANON_KEY;
-  if (!anon) throw new Error('Set TEST_SUPABASE_ANON_KEY (from `npx supabase status`) to run API tests.');
+  anon = process.env.TEST_SUPABASE_PUBLISHABLE_KEY || process.env.TEST_SUPABASE_ANON_KEY;
+  if (!anon) throw new Error('Set TEST_SUPABASE_PUBLISHABLE_KEY (from `npx supabase status`) to run API tests.');
 
   server = createApp().listen(0);
   base = `http://127.0.0.1:${server.address().port}`;
