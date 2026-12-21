@@ -1,6 +1,7 @@
 import { BrowserRouter, Routes, Route, Navigate, Link } from 'react-router-dom';
 import Layout from './components/Layout.jsx';
 import { AuthProvider } from './auth/AuthContext.jsx';
+import { ToastProvider } from './components/feedback.jsx';
 import ProtectedRoute from './auth/ProtectedRoute.jsx';
 import Login from './pages/Login.jsx';
 import { LiveMonitoring, Alerts, Reports } from './pages/shared.jsx';
@@ -24,6 +25,7 @@ import ActivityLogs from './pages/admin/ActivityLogs.jsx';
 // Real permissions are enforced by the API and database RLS.
 export default function App() {
   return (
+    <ToastProvider>
     <AuthProvider>
     <BrowserRouter>
       <Routes>
@@ -65,5 +67,6 @@ export default function App() {
       </Routes>
     </BrowserRouter>
     </AuthProvider>
+    </ToastProvider>
   );
 }
