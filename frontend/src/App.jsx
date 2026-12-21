@@ -60,7 +60,7 @@ export default function App() {
         </Route>
         </Route>
 
-        <Route path="*" element={<div className="login-page"><div className="card login-card"><h1>Page not found</h1><Link to="/login">Go to login</Link></div></div>} />
+        <Route path="*" element={<div className="notfound-page"><div className="card notfound-card"><h1>Page not found</h1><p className="muted">This page does not exist.</p><Link className="btn" to="/login">Go to login</Link></div></div>} />
       </Routes>
     </BrowserRouter>
     </AuthProvider>
