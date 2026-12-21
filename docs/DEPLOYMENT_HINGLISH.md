@@ -31,7 +31,8 @@ Kyun ye order? Vercel ko Render ka URL chahiye, aur Render ko Vercel ka URL chah
 2. Project ban jaane ke baad left side **SQL Editor → New query** kholo.
 3. Repo ki file `supabase/migrations/20261217000001_initial_schema.sql` ka **poora content** copy karo, paste karo, **Run** dabao. "Success" aana chahiye.
 4. Phir se **New query** → `supabase/migrations/20261217000002_history_buckets.sql` paste karo → **Run**.
-   (Dono files isi order mein chalani hain.)
+5. Phir se **New query** → `supabase/migrations/20261221000003_service_role_grants.sql` paste karo → **Run**. (Iske bina backend ko "permission denied for table" error aata hai.)
+   (Teeno files isi order mein chalani hain.)
 5. **Authentication → Sign In / Providers → Email** mein jao. "Allow new users to sign up" **OFF** kar do. Customers ke accounts admin dashboard se banenge.
 6. Apna admin account banao: **Authentication → Users → Add user → Create new user**. Email + password daalo, "Auto confirm user" tick karo.
 7. Us account ko admin banao. SQL Editor mein ye chalao (apna email daalo):
@@ -177,6 +178,7 @@ Output ka **last** `-----BEGIN CERTIFICATE-----` ... `-----END CERTIFICATE-----`
 |---|---|
 | Render deploy fail: `Missing environment variable SUPABASE_URL` | Render Environment mein variable add karo |
 | Render build fail: `Cannot find package.json` | Root Directory `backend` set nahi hai |
+| Render log: `permission denied for table app_settings` | 3rd migration (`20261221000003_service_role_grants.sql`) SQL Editor mein Run karo |
 | Render crash: `Node.js detected but native WebSocket not found` | `NODE_VERSION` = `22` karo (Environment mein), phir Manual Deploy → Deploy latest commit |
 | Vercel build fail / blank page | Root Directory `frontend` nahi hai, ya `VITE_` variables missing hain. Add karke Redeploy karo |
 | Login page pe "Supabase is not configured" | `VITE_SUPABASE_URL` / `VITE_SUPABASE_PUBLISHABLE_KEY` missing. Add karke **Redeploy** karo |
