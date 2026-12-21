@@ -4,13 +4,15 @@ AquaSense uses **one** Supabase project with shared tables. Customers are kept a
 
 Files:
 - `supabase/migrations/20261217000001_initial_schema.sql` — tables, indexes, RLS policies
+- `supabase/migrations/20261217000002_history_buckets.sql` — averaged history for charts
+- `supabase/migrations/20261221000003_service_role_grants.sql` — table access for the server key (needed on new hosted projects)
 - `supabase/tests/rls_test.sql` — 24 automated database tests
 - `supabase/config.jsonc` — local development config (no secrets)
 
 ## Option A — hosted Supabase (for the real app)
 
 1. Go to https://supabase.com → **New project**. Pick a region close to you (for India: Mumbai). Save the database password in your password manager.
-2. Open **SQL Editor → New query**, paste the whole contents of `supabase/migrations/20261217000001_initial_schema.sql`, click **Run**. It should finish with "Success. No rows returned".
+2. Open **SQL Editor → New query**, paste the whole contents of `supabase/migrations/20261217000001_initial_schema.sql`, click **Run**. It should finish with "Success. No rows returned". Then do the same, in order, for `20261217000002_history_buckets.sql` and `20261221000003_service_role_grants.sql`.
 3. Open **Authentication → Sign In / Providers → Email**. For a private customer app, turn **off** "Allow new users to sign up" (the admin creates customer accounts from the Admin dashboard).
 4. Create your admin account: **Authentication → Users → Add user → Create new user**, enter your email and a strong password, tick "Auto confirm user".
 5. Make that account an admin. In **SQL Editor** run (use your email):
