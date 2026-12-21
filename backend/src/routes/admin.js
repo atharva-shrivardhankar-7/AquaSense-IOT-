@@ -1,4 +1,5 @@
 // Admin-only routes. requireAdmin checks the role stored in the database.
+import crypto from 'node:crypto';
 import { Router } from 'express';
 import { db } from '../supabase.js';
 import { requireUser, requireAdmin } from '../middleware/auth.js';
@@ -13,11 +14,15 @@ const DEVICE_COLUMNS = 'id, device_id, user_id, device_name, location, is_active
 
 // ---------- users ----------
 router.get('/users', asyncRoute(async (req, res) => {
-  const users = check(await db.from('profiles').select('id, full_name, email, role, created_at').order('created_at'));
+  const users = check(await db.from('profiles').select('*').order('created_at'));
   const devices = check(await db.from('devices').select('user_id'));
   const counts = {};
   for (const d of devices) if (d.user_id) counts[d.user_id] = (counts[d.user_id] || 0) + 1;
-  res.json({ users: users.map((u) => ({ ...u, devices: counts[u.id] || 0 })) });
+  res.json({
+    users: users.map((u) => ({
+      id: u.id, full_name: u.full_name, email: u.email, role: u.role, phone: u.phone ?? null, created_at: u.created_at, devices: counts[u.id] || 0,
+    })),
+  });
 }));
 
 // Create a customer account (email + temporary password). Always role=customer.
@@ -32,6 +37,81 @@ router.post('/users', asyncRoute(async (req, res) => {
   if (error) throw new HttpError(400, error.message);
   await logActivity(req.user.id, 'user.create', `Created customer ${email}`);
   res.status(201).json({ user: { id: data.user.id, email: data.user.email, full_name: name, role: 'customer' } });
+}));
+
+// ---------- bulk upload ----------
+export const BULK_MAX_ROWS = 500;
+const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+const PHONE_RE = /^\+?[0-9 ()-]{7,20}$/;
+
+// 12 characters from an alphabet without look-alikes (0/O, 1/l/I).
+export function tempPassword() {
+  const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789';
+  const bytes = crypto.randomBytes(12);
+  return Array.from(bytes, (b) => abc[b % abc.length]).join('');
+}
+
+// Validates one row. Returns { email, full_name, phone } or throws a message.
+function cleanBulkRow(r) {
+  if (!r || typeof r !== 'object') throw new Error('Row is not an object.');
+  const email = String(r.email ?? '').trim().toLowerCase();
+  if (!EMAIL_RE.test(email) || email.length > 254) throw new Error('Invalid email.');
+  const full_name = String(r.full_name ?? r.name ?? '').trim();
+  if (full_name.length > 100) throw new Error('Name is longer than 100 characters.');
+  const role = String(r.role ?? '').trim().toLowerCase();
+  if (role && role !== 'customer') throw new Error('Role must be customer (admins are made with the create-admin script).');
+  const phone = String(r.phone ?? '').trim();
+  if (phone && !PHONE_RE.test(phone)) throw new Error('Invalid phone (digits, spaces, + - ( ), 7–20 characters).');
+  return { email, full_name, phone: phone || null };
+}
+
+// Create many customers at once. Each gets a random temporary password that
+// is returned ONCE in the response (never stored in plain text).
+// Body: { rows: [{ full_name|name, email, role?, phone? }] }
+router.post('/users/bulk', asyncRoute(async (req, res) => {
+  const rows = req.body?.rows;
+  if (!Array.isArray(rows) || !rows.length) throw new HttpError(400, 'rows must be a non-empty list.');
+  if (rows.length > BULK_MAX_ROWS) throw new HttpError(400, `At most ${BULK_MAX_ROWS} rows per upload.`);
+
+  const existing = new Set(check(await db.from('profiles').select('email')).map((p) => p.email.toLowerCase()));
+  const seen = new Set();
+  const results = [];
+  for (let i = 0; i < rows.length; i++) {
+    const row = i + 1;
+    let clean;
+    try {
+      clean = cleanBulkRow(rows[i]);
+    } catch (e) {
+      results.push({ row, email: String(rows[i]?.email ?? ''), status: 'error', message: e.message });
+      continue;
+    }
+    const { email, full_name, phone } = clean;
+    if (existing.has(email)) { results.push({ row, email, status: 'skipped', message: 'User already exists.' }); continue; }
+    if (seen.has(email)) { results.push({ row, email, status: 'skipped', message: 'Duplicate email in this file.' }); continue; }
+    seen.add(email);
+
+    const password = tempPassword();
+    // Sequential on purpose: keeps Supabase Auth well under its rate limits.
+    const { data, error } = await db.auth.admin.createUser({ email, password, email_confirm: true, user_metadata: { full_name } });
+    if (error) {
+      const dup = /already|registered|exists/i.test(error.message);
+      results.push({ row, email, status: dup ? 'skipped' : 'error', message: dup ? 'User already exists.' : error.message });
+      continue;
+    }
+    const out = { row, email, full_name, phone, status: 'created', password };
+    if (phone) {
+      const { error: pErr } = await db.from('profiles').update({ phone }).eq('id', data.user.id);
+      if (pErr) out.message = /phone/.test(pErr.message) ? 'Created, but phone not saved (run migration 20261221000005_profile_phone.sql).' : `Created, but phone not saved: ${pErr.message}`;
+    }
+    results.push(out);
+  }
+  const summary = {
+    created: results.filter((r) => r.status === 'created').length,
+    skipped: results.filter((r) => r.status === 'skipped').length,
+    errors: results.filter((r) => r.status === 'error').length,
+  };
+  await logActivity(req.user.id, 'user.bulk_create', `Bulk upload: ${summary.created} created, ${summary.skipped} skipped, ${summary.errors} errors`);
+  res.json({ summary, results });
 }));
 
 // ---------- devices ----------

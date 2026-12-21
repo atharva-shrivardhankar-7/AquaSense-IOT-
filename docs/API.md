@@ -36,6 +36,7 @@ npm run dev               # http://localhost:4000
 | GET | `/api/reports/readings?device=&from=&to=&format=csv\|pdf` | user | Download report |
 | GET | `/api/admin/users` | admin | All users with device counts |
 | POST | `/api/admin/users` | admin | Create customer `{email, password, full_name}` |
+| POST | `/api/admin/users/bulk` | admin | `{rows:[{name, email, role?, phone?}]}` (max 500). Creates customers with random 12-char temporary passwords, returned once. Per-row `status`: `created` / `skipped` (already exists, duplicate in file) / `error` (invalid email, phone, role ≠ customer) |
 | GET | `/api/admin/devices` | admin | All devices with owner |
 | POST | `/api/admin/devices` | admin | Register `{device_id, device_name, location, user_id}` → returns `device_token` once |
 | PATCH | `/api/admin/devices/:id` | admin | Change name, location, owner, `is_active` |
@@ -70,7 +71,7 @@ Rules:
 | 429 | Rate limit |
 | 500 | Server/database error; device should retry later |
 
-## Tests (23/23 passed against local Supabase, 2026-12-21)
+## Tests (24/24 passed against local Supabase, 2026-12-21)
 
 ```bash
 npx supabase start                         # in repo root

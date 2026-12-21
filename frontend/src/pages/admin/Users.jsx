@@ -4,6 +4,7 @@ import { api } from '../../lib/api.js';
 import { PageHeader, EmptyState, DataState, StatusBadge } from '../../components/ui.jsx';
 import { useAction, ActionButton, FormError } from '../../components/feedback.jsx';
 import { formatTime } from '../../components/format.js';
+import BulkUpload from '../../components/BulkUpload.jsx';
 
 export default function Users() {
   const res = useApi('/api/admin/users');
@@ -30,10 +31,10 @@ export default function Users() {
         <DataState {...res} onRetry={res.reload} isEmpty={!users.length} empty={<EmptyState title="No users found" />}>
           <div className="table-wrap card">
             <table>
-              <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Devices</th><th>Created</th></tr></thead>
+              <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Phone</th><th>Devices</th><th>Created</th></tr></thead>
               <tbody>
                 {users.map((u) => (
-                  <tr key={u.id}><td>{u.full_name || '—'}</td><td>{u.email}</td><td><StatusBadge status={u.role} /></td><td>{u.devices}</td><td>{formatTime(u.created_at)}</td></tr>
+                  <tr key={u.id}><td>{u.full_name || '—'}</td><td>{u.email}</td><td><StatusBadge status={u.role} /></td><td>{u.phone || '—'}</td><td>{u.devices}</td><td>{formatTime(u.created_at)}</td></tr>
                 ))}
               </tbody>
             </table>
@@ -50,6 +51,7 @@ export default function Users() {
           <p className="muted small">New accounts are always customers. Admins can only be made with the server script.</p>
         </form>
       </div>
+      <BulkUpload existingEmails={new Set((res.data?.users || []).map((u) => u.email.toLowerCase()))} onDone={res.reload} />
     </>
   );
 }

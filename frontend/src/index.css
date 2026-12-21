@@ -353,3 +353,11 @@ label.check { flex-direction: row; align-items: center; gap: 8px; }
 .tg-text { display: flex; flex-direction: column; flex: 1; min-width: 0; line-height: 1.3; }
 .tg-bot .btn { pointer-events: none; }
 .steps { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
+
+/* Bulk user upload */
+.bulk-card { margin-top: 18px; }
+.file-btn { cursor: pointer; }
+.bulk-count { margin: 14px 0 8px; }
+.bulk-table { max-height: 360px; overflow: auto; border: 1px solid var(--border); border-radius: var(--radius-sm); }
+.bulk-table thead th { position: sticky; top: 0; background: #f6f9fc; z-index: 1; }
+.bulk-actions { margin-top: 14px; }

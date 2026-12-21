@@ -14,11 +14,12 @@ Do them in this order.
 
 ## 1. Supabase
 
-Follow `docs/SUPABASE_SETUP.md` Option A. Run **all four** migration files in order:
+Follow `docs/SUPABASE_SETUP.md` Option A. Run **all five** migration files in order:
 1. `supabase/migrations/20261217000001_initial_schema.sql`
 2. `supabase/migrations/20261217000002_history_buckets.sql`
 3. `supabase/migrations/20261221000003_service_role_grants.sql` (new projects don't grant table access to the server key automatically; without it the API logs "permission denied for table")
 4. `supabase/migrations/20261221000004_telegram_chat_id.sql` (Telegram alerts)
+5. `supabase/migrations/20261221000005_profile_phone.sql` (phone column for bulk user upload)
 
 Create your admin account and promote it (step 5 there). Keep the project URL, publishable key (`sb_publishable_…`) and secret key (`sb_secret_…`) ready.
 

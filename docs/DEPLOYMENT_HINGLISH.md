@@ -33,7 +33,8 @@ Kyun ye order? Vercel ko Render ka URL chahiye, aur Render ko Vercel ka URL chah
 4. Phir se **New query** → `supabase/migrations/20261217000002_history_buckets.sql` paste karo → **Run**.
 5. Phir se **New query** → `supabase/migrations/20261221000003_service_role_grants.sql` paste karo → **Run**. (Iske bina backend ko "permission denied for table" error aata hai.)
 6. Phir se **New query** → `supabase/migrations/20261221000004_telegram_chat_id.sql` paste karo → **Run**. (Telegram alerts ke liye.)
-   (Chaaron files isi order mein chalani hain.)
+7. Phir se **New query** → `supabase/migrations/20261221000005_profile_phone.sql` paste karo → **Run**. (Bulk upload mein phone number save karne ke liye.)
+   (Paancho files isi order mein chalani hain.)
 5. **Authentication → Sign In / Providers → Email** mein jao. "Allow new users to sign up" **OFF** kar do. Customers ke accounts admin dashboard se banenge.
 6. Apna admin account banao: **Authentication → Users → Add user → Create new user**. Email + password daalo, "Auto confirm user" tick karo.
 7. Us account ko admin banao. SQL Editor mein ye chalao (apna email daalo):
@@ -191,6 +192,18 @@ Group mein alerts chahiye to bot ko group mein add karo; group ka ID minus se sh
 
 ---
 
+## Bulk user upload (Admin → Users)
+
+1. **Download template** dabao, Excel mein kholo, har customer ki ek line bharo: `name, email, role, phone`. Sirf email zaroori hai. `role` khali chhodo ya `customer` likho (admin bulk mein nahi banta).
+2. File `.csv` ya `.xlsx` mein save karo → **Choose file**.
+3. Preview mein har line ka status dikhega: **Ready**, ya kyun skip hogi (galat email, pehle se user, file mein duplicate).
+4. **Create N users** dabao. Har user ko ek random temporary password milta hai.
+5. **Download results (CSV)** turant dabao. Passwords sirf ek baar dikhte hain. Ye file private rakho aur har user ko uska password alag se bhejo. Woh Profile mein password badal sakte hain.
+
+Ek baar mein max 500 rows.
+
+---
+
 ## Common problems
 
 | Problem | Reason / Fix |
@@ -210,6 +223,7 @@ Group mein alerts chahiye to bot ko group mein add karo; group ka ID minus se sh
 | Profile pe "Telegram is not set up on the server" | Render mein `TELEGRAM_BOT_TOKEN` add nahi hua |
 | Test message pe "chat not found" | Bot ko Telegram mein **Start** nahi dabaya, ya chat ID galat hai |
 | Profile save pe "column telegram_chat_id does not exist" | 4th migration (`20261221000004_telegram_chat_id.sql`) chalao |
+| Bulk upload: "Created, but phone not saved" | 5th migration (`20261221000005_profile_phone.sql`) chalao |
 | Vercel preview link pe API error | CORS sirf production URL allow karta hai. Production URL use karo |
 
 ---
