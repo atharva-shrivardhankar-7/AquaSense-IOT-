@@ -27,6 +27,7 @@ const ADMIN_LINKS = [
   ['/admin/manage', 'Device Management', 'tool'],
   ['/admin/settings', 'Settings', 'settings'],
   ['/admin/activity', 'Activity Logs', 'activity'],
+  ['/admin/profile', 'Profile', 'user'],
 ];
 
 function greeting() {

@@ -16,7 +16,7 @@ export async function requireUser(req, res, next) {
 
     const { data: profile, error: pErr } = await db
       .from('profiles')
-      .select('id, full_name, email, role, created_at')
+      .select('id, full_name, email, role, created_at, telegram_chat_id')
       .eq('id', data.user.id)
       .single();
     if (pErr || !profile) throw new HttpError(403, 'No profile found for this account.');

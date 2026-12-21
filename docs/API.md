@@ -24,8 +24,9 @@ npm run dev               # http://localhost:4000
 |---|---|---|---|
 | GET | `/api/health` | anyone | API + database status |
 | POST | `/api/readings` | device | Save one reading |
-| GET | `/api/me` | user | Own profile |
-| PATCH | `/api/me` | user | Change own `full_name` (role can't be changed) |
+| GET | `/api/me` | user | Own profile + `telegram_enabled` (server has a bot token) |
+| PATCH | `/api/me` | user | Change own `full_name` and/or `telegram_chat_id` (digits, optional leading `-`; empty clears). Role can't be changed |
+| POST | `/api/me/telegram-test` | user | Send a test Telegram message to the saved chat ID |
 | GET | `/api/settings` | user | Thresholds |
 | GET | `/api/devices` | user | Customer: own devices. Admin: all. Includes `online` and `latest` |
 | GET | `/api/devices/:id` | user | One device (404 if not yours) |
@@ -69,7 +70,7 @@ Rules:
 | 429 | Rate limit |
 | 500 | Server/database error; device should retry later |
 
-## Tests (21/21 passed against local Supabase, 2026-12-17)
+## Tests (23/23 passed against local Supabase, 2026-12-21)
 
 ```bash
 npx supabase start                         # in repo root
@@ -87,3 +88,7 @@ npm run seed:dev                                       # local Supabase only; pr
 npm run simulate-device -- DEV-001 <token> 5           # SIMULATED values every 5 s
 npm run simulate-device -- DEV-002 <token> 5 tds-error # simulate a TDS fault
 ```
+
+## Telegram alerts
+
+Set `TELEGRAM_BOT_TOKEN` (from @BotFather). When an alert opens, the device owner and every admin with a `telegram_chat_id` get a message; they get another when an offline or sensor-error alert resolves. Sending is fire-and-forget with a 5 s timeout, so a Telegram outage never blocks `POST /api/readings`. Without the token nothing is sent and the dashboard shows that Telegram is not set up.

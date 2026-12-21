@@ -57,6 +57,7 @@ export default function App() {
           <Route path="manage" element={<DeviceManagement />} />
           <Route path="settings" element={<Settings />} />
           <Route path="activity" element={<ActivityLogs />} />
+          <Route path="profile" element={<Profile />} />
         </Route>
         </Route>
 

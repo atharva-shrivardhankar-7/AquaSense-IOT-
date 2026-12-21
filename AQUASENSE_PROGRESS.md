@@ -28,6 +28,13 @@ _Last updated: 2026-12-17 (end of Phase 7, software complete)_
 - NOT verified: whether the migrations have been run on the hosted project (could not reach it from the build environment). Run both migration files in the SQL Editor.
 - The secret key is NOT in the repo. It was shared in chat, so rotating it in Supabase is recommended.
 
+## Update 2026-12-21 — Telegram alerts
+
+- New: Telegram alerts. Backend `backend/src/lib/telegram.js`; alerts.js notifies device owner + admins with a chat ID on alert open and on offline/sensor-error recovery. Profile page (customer + admin) has a "Telegram alerts" card with Save + "Send test message".
+- New migration `20261221000004_telegram_chat_id.sql` (adds `profiles.telegram_chat_id`). Must be run in the hosted SQL Editor.
+- Render needs `TELEGRAM_BOT_TOKEN` (secret, never committed). Steps in `docs/DEPLOYMENT_HINGLISH.md` → "Telegram alerts".
+- Verified locally with a fake Telegram server: API 23/23, DB 24/24, frontend lint + build OK. Not verified against real Telegram from this environment.
+
 ## Exact next task
 
 **Hardware step 1:** Flash the diagnostic build (`cd firmware && pio run -e esp32dev-diagnostic -t upload && pio device monitor`). Record raw mV in air, tap water and salt water, then follow the table in `docs/FIRMWARE.md` → "TDS fault investigation".
@@ -96,6 +103,7 @@ cd firmware && pio run -e esp32dev-diagnostic -t upload            # TDS investi
 | `backend/.env` | `SUPABASE_URL`, `SUPABASE_SECRET_KEY` (secret), `CORS_ORIGIN`, `PORT` | Supabase → Project Settings |
 | `frontend/.env` | `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, `VITE_API_URL` | Supabase + your API URL |
 | `firmware/include/secrets.h` | `WIFI_SSID`, `WIFI_PASSWORD`, `DEVICE_ID`, `DEVICE_TOKEN`, `API_URL`, `API_ROOT_CA` | your Wi-Fi, Admin → Device Management, your API host |
+| `backend/.env` / Render | `TELEGRAM_BOT_TOKEN` (secret, optional) | @BotFather |
 | Render / Vercel | same as the `.env` files | DEPLOYMENT.md |
 
 None of these are committed. `.env`, `.env.*` (except `.env.example`) and `secrets.h` are git-ignored.

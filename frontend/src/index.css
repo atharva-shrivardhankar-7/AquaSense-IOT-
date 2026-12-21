@@ -318,3 +318,6 @@ label.check { flex-direction: row; align-items: center; gap: 8px; }
   .login-card h1 { font-size: 1.6rem; }
   .welcome-title { font-size: 1.25rem; }
 }
+
+/* Profile: Telegram steps */
+.steps { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
