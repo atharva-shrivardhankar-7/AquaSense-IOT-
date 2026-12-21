@@ -19,7 +19,7 @@ ESP32 (TDS + DS18B20 + OLED) --HTTPS + device token--> Node.js/Express API --ser
 | `supabase/` | SQL migrations, RLS policies, database tests | [docs/SUPABASE_SETUP.md](docs/SUPABASE_SETUP.md) |
 | `firmware/` | ESP32 PlatformIO project | [docs/FIRMWARE.md](docs/FIRMWARE.md) |
 | `tests/` | End-to-end browser test | below |
-| `docs/` | Setup, API, firmware, deployment | [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) |
+| `docs/` | Setup, API, firmware, deployment | [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) · [Hinglish](docs/DEPLOYMENT_HINGLISH.md) |
 
 ## Run everything on your computer
 
