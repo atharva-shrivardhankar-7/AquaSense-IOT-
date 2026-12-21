@@ -13,7 +13,11 @@ export function createApp() {
   app.set('trust proxy', 1); // correct client IP behind Render/Railway/NGINX (for rate limiting)
 
   app.use(cors({ origin: config.corsOrigins }));
-  app.use(express.json({ limit: '4kb' })); // readings are tiny; reject big bodies
+  // Readings are tiny, so bodies are capped at 4 KB. Only the admin bulk
+  // user upload (up to 500 rows) gets a bigger limit.
+  const smallJson = express.json({ limit: '4kb' });
+  const bulkJson = express.json({ limit: '200kb' });
+  app.use((req, res, next) => (req.path === '/api/admin/users/bulk' ? bulkJson : smallJson)(req, res, next));
 
   // Basic security headers.
   app.use((req, res, next) => {

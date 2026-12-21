@@ -77,6 +77,7 @@ after(async () => {
   telegramServer?.close();
   for (const d of ctx.devices || []) await db.from('devices').delete().eq('id', d);
   for (const name of ['admin', 'c1', 'c2']) if (ctx[name]) await db.auth.admin.deleteUser(ctx[name].id);
+  for (const id of ctx.bulkIds || []) await db.auth.admin.deleteUser(id);
 });
 
 test('GET /api/health', { skip }, async () => {
@@ -242,6 +243,45 @@ test('admin statistics, users, settings validation', { skip }, async () => {
   assert.ok(u.json.users.find((x) => x.id === ctx.c1.id).devices === 1);
   const bad = await api('/api/admin/settings', { token: ctx.admin.token, method: 'PUT', body: { tds_max: 500, temp_min: 30, temp_max: 20, offline_after_seconds: 60 } });
   assert.equal(bad.status, 400);
+});
+
+test('admin bulk user upload: per-row created / skipped / error, temp password works', { skip }, async () => {
+  const b1 = `bulk1-${sfx}@test.local`, b2 = `bulk2-${sfx}@test.local`;
+  const rows = [
+    { name: 'Bulk One', email: b1.toUpperCase(), phone: '+91 98765 43210' },
+    { name: 'Dup Existing', email: ctx.c1.email },
+    { name: 'Dup In File', email: b1 },
+    { name: 'Bad Email', email: 'not-an-email' },
+    { name: 'Wants Admin', email: `bulk3-${sfx}@test.local`, role: 'admin' },
+    { full_name: 'Bulk Two', email: b2, role: 'Customer' },
+    { name: 'Bad Phone', email: `bulk4-${sfx}@test.local`, phone: 'abc' },
+  ];
+  const denied = await api('/api/admin/users/bulk', { token: ctx.c1.token, method: 'POST', body: { rows } });
+  assert.equal(denied.status, 403);
+  assert.equal((await api('/api/admin/users/bulk', { token: ctx.admin.token, method: 'POST', body: { rows: [] } })).status, 400);
+
+  const r = await api('/api/admin/users/bulk', { token: ctx.admin.token, method: 'POST', body: { rows } });
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.json.summary, { created: 2, skipped: 2, errors: 3 });
+  assert.deepEqual(r.json.results.map((x) => x.status), ['created', 'skipped', 'skipped', 'error', 'error', 'created', 'error']);
+  const created = r.json.results.filter((x) => x.status === 'created');
+  assert.ok(created.every((x) => typeof x.password === 'string' && x.password.length === 12));
+  assert.equal(created[0].email, b1);
+
+  const profs = (await db.from('profiles').select('id, email, role, phone, full_name').in('email', [b1, b2])).data;
+  ctx.bulkIds = profs.map((p) => p.id);
+  assert.equal(profs.length, 2);
+  assert.ok(profs.every((p) => p.role === 'customer'));
+  assert.equal(profs.find((p) => p.email === b1).phone, '+91 98765 43210');
+  assert.equal(profs.find((p) => p.email === b2).full_name, 'Bulk Two');
+
+  // The temporary password logs in.
+  const client = createClient(process.env.SUPABASE_URL, anon, { auth: { persistSession: false } });
+  const { error } = await client.auth.signInWithPassword({ email: b2, password: created[1].password });
+  assert.equal(error, null);
+
+  const list = await api('/api/admin/users', { token: ctx.admin.token });
+  assert.equal(list.json.users.find((u) => u.email === b1).phone, '+91 98765 43210');
 });
 
 test('offline check opens one alert, a new reading resolves it', { skip }, async () => {

@@ -35,6 +35,12 @@ _Last updated: 2026-12-17 (end of Phase 7, software complete)_
 - Render needs `TELEGRAM_BOT_TOKEN` (secret, never committed). Steps in `docs/DEPLOYMENT_HINGLISH.md` → "Telegram alerts".
 - Verified locally with a fake Telegram server: API 23/23, DB 24/24, frontend lint + build OK. Not verified against real Telegram from this environment.
 
+## Update 2026-12-21 — bulk user upload
+
+- Admin → Users has "Bulk upload customers": template download, CSV/.xlsx upload (read-excel-file, lazy-loaded), preview with per-row validation, create, results table + results CSV with one-time temporary passwords.
+- Decision: temporary passwords, not invite emails (Supabase's default email sender is rate-limited to a few mails per hour; no SMTP configured). Bulk accounts are always customers.
+- API `POST /api/admin/users/bulk`; new migration `20261221000005_profile_phone.sql` (optional phone). Verified: API 24/24, E2E 39/39, browser check with .csv and .xlsx.
+
 ## Exact next task
 
 **Hardware step 1:** Flash the diagnostic build (`cd firmware && pio run -e esp32dev-diagnostic -t upload && pio device monitor`). Record raw mV in air, tap water and salt water, then follow the table in `docs/FIRMWARE.md` → "TDS fault investigation".
