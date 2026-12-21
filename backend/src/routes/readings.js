@@ -7,7 +7,7 @@
 // Invalid measurements must be sent as null with a sensor_error code,
 // never as 0.
 import { Router } from 'express';
-import rateLimit from 'express-rate-limit';
+import { rateLimit } from 'express-rate-limit';
 import { db } from '../supabase.js';
 import { config } from '../config.js';
 import { tokenMatches } from '../lib/deviceToken.js';
