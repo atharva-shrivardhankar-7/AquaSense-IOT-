@@ -20,10 +20,10 @@ Files:
    This is the **only** way to create an admin. The browser can never set a role.
 6. Get your keys from **Project Settings → API Keys** (and **Data API** for the URL):
    - Project URL → `SUPABASE_URL` (backend) and `VITE_SUPABASE_URL` (frontend)
-   - `anon` / publishable key → `VITE_SUPABASE_ANON_KEY` (frontend only)
-   - `service_role` / secret key → `SUPABASE_SERVICE_ROLE_KEY` (**backend `.env` only**)
+   - publishable key (`sb_publishable_…`) → `VITE_SUPABASE_PUBLISHABLE_KEY` (frontend only)
+   - secret key (`sb_secret_…`) → `SUPABASE_SECRET_KEY` (**backend `.env` / Render only**)
 
-   Put them in `backend/.env` and `frontend/.env` (copy from the `.env.example` files). Never commit `.env` files and never put the service role key in the frontend or the ESP32.
+   Put them in `backend/.env` and `frontend/.env` (copy from the `.env.example` files). Never commit `.env` files and never put the secret key in the frontend or the ESP32.
 
 Alternative to step 2 using the CLI: `npx supabase login`, `npx supabase link --project-ref <your-ref>`, `npx supabase db push`.
 

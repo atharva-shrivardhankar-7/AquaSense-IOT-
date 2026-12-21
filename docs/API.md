@@ -6,7 +6,7 @@ Node.js + Express, in `backend/`. All responses are JSON (except CSV/PDF downloa
 
 ```bash
 cd backend
-cp .env.example .env      # then fill in SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY
+cp .env.example .env      # then fill in SUPABASE_URL and SUPABASE_SECRET_KEY
 npm install
 npm run dev               # http://localhost:4000
 ```
@@ -74,7 +74,7 @@ Rules:
 ```bash
 npx supabase start                         # in repo root
 cd backend
-export TEST_SUPABASE_ANON_KEY=<anon key from `npx supabase status`>
+export TEST_SUPABASE_PUBLISHABLE_KEY=<PUBLISHABLE_KEY from `npx supabase status`>
 npm test
 ```
 

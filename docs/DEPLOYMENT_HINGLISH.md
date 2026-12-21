@@ -42,8 +42,10 @@ Kyun ye order? Vercel ko Render ka URL chahiye, aur Render ko Vercel ka URL chah
    | Kya | Kahan use hoga |
    |---|---|
    | Project URL (`https://xxxx.supabase.co`) | Render + Vercel dono |
-   | `anon` / publishable key | sirf Vercel (public key hai, chalega) |
-   | `service_role` / secret key | **sirf Render**. Ye kabhi frontend, ESP32 ya GitHub mein mat daalna |
+   | Publishable key (`sb_publishable_…`) | sirf frontend (public key hai, chalega) |
+   | Secret key (`sb_secret_…`) | **sirf Render**. Ye kabhi frontend, ESP32 ya GitHub mein mat daalna |
+
+   > **Tumhara project already connected hai:** `ljngsraoidynewdqiaxs` ka URL aur publishable key repo ki file `frontend/.env.production` mein daal diye hain (ye public values hain). Secret key repo mein **nahi** hai, use sirf Render mein daalna hai.
 
 ---
 
@@ -66,7 +68,7 @@ Kyun ye order? Vercel ko Render ka URL chahiye, aur Render ko Vercel ka URL chah
    | Key | Value |
    |---|---|
    | `SUPABASE_URL` | Supabase Project URL |
-   | `SUPABASE_SERVICE_ROLE_KEY` | Supabase service_role / secret key |
+   | `SUPABASE_SECRET_KEY` | Supabase secret key (`sb_secret_…`) |
    | `CORS_ORIGIN` | abhi ke liye `http://localhost:5173` (Step 4 mein badlenge) |
    | `READINGS_RATE_LIMIT_PER_MIN` | `120` |
    | `OFFLINE_CHECK_INTERVAL_SECONDS` | `30` |
@@ -100,9 +102,9 @@ Kyun ye order? Vercel ko Render ka URL chahiye, aur Render ko Vercel ka URL chah
 3. **Environment Variables** (deploy dabane se **pehle** daalo):
    | Key | Value |
    |---|---|
-   | `VITE_SUPABASE_URL` | Supabase Project URL |
-   | `VITE_SUPABASE_ANON_KEY` | Supabase **anon / publishable** key (service_role **nahi**) |
-   | `VITE_API_URL` | Render URL, jaise `https://aquasense-api.onrender.com` |
+   | `VITE_API_URL` | Render URL, jaise `https://aquasense-api.onrender.com` (**ye zaroori hai**) |
+   | `VITE_SUPABASE_URL` | optional: already `frontend/.env.production` mein hai |
+   | `VITE_SUPABASE_PUBLISHABLE_KEY` | optional: already `frontend/.env.production` mein hai (secret key **kabhi nahi**) |
 4. **Deploy** dabao. URL milega, jaise `https://aqua-sense-iot.vercel.app`. Ye note karo.
 
 > **Dhyan do:** `VITE_...` values build ke time website ke andar daal di jaati hain. Baad mein inmein se koi value badli, to Vercel mein **Deployments → ⋯ → Redeploy** karna padega. Sirf save karne se kuch nahi badlega.
@@ -176,7 +178,7 @@ Output ka **last** `-----BEGIN CERTIFICATE-----` ... `-----END CERTIFICATE-----`
 | Render deploy fail: `Missing environment variable SUPABASE_URL` | Render Environment mein variable add karo |
 | Render build fail: `Cannot find package.json` | Root Directory `backend` set nahi hai |
 | Vercel build fail / blank page | Root Directory `frontend` nahi hai, ya `VITE_` variables missing hain. Add karke Redeploy karo |
-| Login page pe "Supabase is not configured" | `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` missing. Add karke **Redeploy** karo |
+| Login page pe "Supabase is not configured" | `VITE_SUPABASE_URL` / `VITE_SUPABASE_PUBLISHABLE_KEY` missing. Add karke **Redeploy** karo |
 | Login ke baad "Cannot reach the AquaSense server" | `VITE_API_URL` galat hai, ya Render pe `CORS_ORIGIN` mein Vercel URL nahi hai (ya end mein `/` laga diya) |
 | Pehli request mein 1 minute lag gaya | Render free plan so gaya tha, normal hai |
 | Login hota hai par "could not load your profile" | Migration SQL nahi chali. Step 1.3 dobara karo |

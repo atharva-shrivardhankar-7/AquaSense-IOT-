@@ -6,6 +6,8 @@ dist/
 .env
 .env.*
 !.env.example
+# Public frontend config for the production Supabase project (no secrets)
+!frontend/.env.production
 
 # UI test screenshots
 tests/shots/
