@@ -5,6 +5,7 @@ import { db } from '../supabase.js';
 import { requireUser } from '../middleware/auth.js';
 import { asyncRoute, check, getSettings, withOnline, assertUuid, parseRange, HttpError, logActivity } from '../lib/helpers.js';
 import { readingsToCsv, readingsToPdf } from '../lib/report.js';
+import { sendTelegram, telegramEnabled } from '../lib/telegram.js';
 
 const router = Router();
 router.use(requireUser);
@@ -31,16 +32,37 @@ export async function latestReading(deviceId) {
 }
 
 // ---------- profile ----------
-router.get('/me', (req, res) => res.json({ user: req.user }));
+const PROFILE_COLUMNS = 'id, full_name, email, role, created_at, telegram_chat_id';
 
+router.get('/me', (req, res) => res.json({ user: req.user, telegram_enabled: telegramEnabled() }));
+
+// Change own name and/or Telegram chat ID. Role is never accepted from the browser.
 router.patch('/me', asyncRoute(async (req, res) => {
-  const name = typeof req.body?.full_name === 'string' ? req.body.full_name.trim() : '';
-  if (!name || name.length > 100) throw new HttpError(400, 'full_name must be 1–100 characters.');
-  // Only full_name can change here. Role is never accepted from the browser.
-  const user = check(await db.from('profiles').update({ full_name: name }).eq('id', req.user.id)
-    .select('id, full_name, email, role, created_at').single());
-  await logActivity(req.user.id, 'profile.update', 'Updated profile name');
-  res.json({ user });
+  const body = req.body || {};
+  const fields = {};
+  if (body.full_name !== undefined) {
+    const name = typeof body.full_name === 'string' ? body.full_name.trim() : '';
+    if (!name || name.length > 100) throw new HttpError(400, 'full_name must be 1–100 characters.');
+    fields.full_name = name;
+  }
+  if (body.telegram_chat_id !== undefined) {
+    const id = body.telegram_chat_id === null ? '' : String(body.telegram_chat_id).trim();
+    if (id && !/^-?[0-9]{1,20}$/.test(id)) throw new HttpError(400, 'Telegram chat ID must be a number, like 123456789.');
+    fields.telegram_chat_id = id || null;
+  }
+  if (!Object.keys(fields).length) throw new HttpError(400, 'Nothing to update.');
+  const user = check(await db.from('profiles').update(fields).eq('id', req.user.id).select(PROFILE_COLUMNS).single());
+  await logActivity(req.user.id, 'profile.update', `Updated ${Object.keys(fields).join(', ')}`);
+  res.json({ user, telegram_enabled: telegramEnabled() });
+}));
+
+// Sends a test message to the saved chat ID so the user can check the setup.
+router.post('/me/telegram-test', asyncRoute(async (req, res) => {
+  if (!telegramEnabled()) throw new HttpError(400, 'Telegram alerts are not set up on the server yet (TELEGRAM_BOT_TOKEN missing).');
+  if (!req.user.telegram_chat_id) throw new HttpError(400, 'Save your Telegram chat ID first.');
+  const r = await sendTelegram(req.user.telegram_chat_id, `✅ AquaSense test message for ${req.user.full_name || req.user.email}. Alerts will arrive here.`);
+  if (!r.ok) throw new HttpError(400, `Telegram: ${r.error}. Did you press Start in the bot chat?`);
+  res.json({ ok: true });
 }));
 
 router.post('/me/login-event', asyncRoute(async (req, res) => {

@@ -14,10 +14,11 @@ Do them in this order.
 
 ## 1. Supabase
 
-Follow `docs/SUPABASE_SETUP.md` Option A. Run **all three** migration files in order:
+Follow `docs/SUPABASE_SETUP.md` Option A. Run **all four** migration files in order:
 1. `supabase/migrations/20261217000001_initial_schema.sql`
 2. `supabase/migrations/20261217000002_history_buckets.sql`
 3. `supabase/migrations/20261221000003_service_role_grants.sql` (new projects don't grant table access to the server key automatically; without it the API logs "permission denied for table")
+4. `supabase/migrations/20261221000004_telegram_chat_id.sql` (Telegram alerts)
 
 Create your admin account and promote it (step 5 there). Keep the project URL, publishable key (`sb_publishable_…`) and secret key (`sb_secret_…`) ready.
 
@@ -38,6 +39,7 @@ The production project (`ljngsraoidynewdqiaxs`) is already connected: its URL an
    | `SUPABASE_URL` | your Supabase project URL |
    | `SUPABASE_SECRET_KEY` | secret key `sb_secret_…` (never commit it) |
    | `CORS_ORIGIN` | your frontend URL, e.g. `https://aquasense.vercel.app` (set after step 3) |
+   | `TELEGRAM_BOT_TOKEN` | optional, token from @BotFather. Enables Telegram alerts; users add their chat ID in Profile |
    | `READINGS_RATE_LIMIT_PER_MIN` | `120` |
    | `OFFLINE_CHECK_INTERVAL_SECONDS` | `30` |
    | `NODE_VERSION` | `22` (Node 20 crashes: supabase-js realtime needs native WebSocket, Node 22+) |

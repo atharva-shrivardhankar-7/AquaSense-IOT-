@@ -6,6 +6,11 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createClient } from '@supabase/supabase-js';
 import 'dotenv/config';
+import http from 'node:http';
+
+// Fake Telegram server: records every sendMessage call.
+const telegramCalls = [];
+let telegramServer;
 
 const isLocal = /^http:\/\/(127\.0\.0\.1|localhost)/.test(process.env.SUPABASE_URL || '');
 const skip = isLocal ? false : 'needs local Supabase (SUPABASE_URL=http://127.0.0.1:54321 in backend/.env)';
@@ -35,6 +40,19 @@ async function login(email) {
 before(async () => {
   if (skip) return;
   process.env.OFFLINE_CHECK_INTERVAL_SECONDS = '3600';
+  telegramServer = http.createServer((req, res) => {
+    let body = '';
+    req.on('data', (c) => { body += c; });
+    req.on('end', () => {
+      const json = JSON.parse(body || '{}');
+      telegramCalls.push({ path: req.url, ...json });
+      const bad = json.chat_id === '999';
+      res.writeHead(bad ? 400 : 200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify(bad ? { ok: false, description: 'Bad Request: chat not found' } : { ok: true }));
+    });
+  }).listen(0);
+  process.env.TELEGRAM_API_BASE = `http://127.0.0.1:${telegramServer.address().port}`;
+  process.env.TELEGRAM_BOT_TOKEN = 'test-bot-token';
   const { createApp } = await import('../src/app.js');
   db = (await import('../src/supabase.js')).db;
   // The anon key is needed to log in as a normal user, like the browser does.
@@ -56,6 +74,7 @@ before(async () => {
 after(async () => {
   if (skip) return;
   server?.close();
+  telegramServer?.close();
   for (const d of ctx.devices || []) await db.from('devices').delete().eq('id', d);
   for (const name of ['admin', 'c1', 'c2']) if (ctx[name]) await db.auth.admin.deleteUser(ctx[name].id);
 });
@@ -79,6 +98,22 @@ test('admin registers two devices; token returned once, only hash stored', { ski
   }
   const dup = await api('/api/admin/devices', { token: ctx.admin.token, method: 'POST', body: { device_id: `TA-${sfx}`, device_name: 'dup' } });
   assert.equal(dup.status, 409);
+});
+
+test('telegram: save chat ID (validated) and send a test message', { skip }, async () => {
+  assert.equal((await api('/api/me', { token: ctx.c1.token, method: 'PATCH', body: { telegram_chat_id: 'abc' } })).status, 400);
+  for (const [who, id] of [['c1', '1111'], ['c2', '2222'], ['admin', '9001']]) {
+    const r = await api('/api/me', { token: ctx[who].token, method: 'PATCH', body: { telegram_chat_id: id } });
+    assert.equal(r.status, 200, JSON.stringify(r.json));
+    assert.equal(r.json.user.telegram_chat_id, id);
+    assert.equal(r.json.telegram_enabled, true);
+  }
+  const t = await api('/api/me/telegram-test', { token: ctx.c1.token, method: 'POST' });
+  assert.equal(t.status, 200, JSON.stringify(t.json));
+  const call = telegramCalls.at(-1);
+  assert.equal(call.chat_id, '1111');
+  assert.equal(call.path, '/bottest-bot-token/sendMessage');
+  telegramCalls.length = 0;
 });
 
 test('customer cannot use admin endpoints', { skip }, async () => {
@@ -123,10 +158,17 @@ test('sensor error stored as null + one alert only (no duplicates)', { skip }, a
   }
   const { data } = await db.from('device_alerts').select('id').eq('device_id', ctx.devA.id).eq('alert_type', 'sensor_error').is('resolved_at', null);
   assert.equal(data.length, 1);
+  await new Promise((r) => setTimeout(r, 300)); // Telegram is sent in the background
+  const sent = telegramCalls.filter((c) => c.text.includes('TDS_NO_RESPONSE'));
+  assert.deepEqual(sent.map((c) => c.chat_id).sort(), ['1111', '9001'], 'owner + admin get ONE message each; other customer none');
+  telegramCalls.length = 0;
   // Valid reading again resolves it
   await api('/api/readings', { token: ctx.devA.token, method: 'POST', body: { device_id: ctx.devA.device_id, temperature: 25, tds: 300, ec: 600 } });
   const { data: open } = await db.from('device_alerts').select('id').eq('device_id', ctx.devA.id).eq('alert_type', 'sensor_error').is('resolved_at', null);
   assert.equal(open.length, 0);
+  await new Promise((r) => setTimeout(r, 300));
+  assert.ok(telegramCalls.some((c) => c.chat_id === '1111' && c.text.includes('valid again')), 'recovery message sent');
+  telegramCalls.length = 0;
 });
 
 test('water status change alert', { skip }, async () => {

@@ -32,7 +32,8 @@ Kyun ye order? Vercel ko Render ka URL chahiye, aur Render ko Vercel ka URL chah
 3. Repo ki file `supabase/migrations/20261217000001_initial_schema.sql` ka **poora content** copy karo, paste karo, **Run** dabao. "Success" aana chahiye.
 4. Phir se **New query** → `supabase/migrations/20261217000002_history_buckets.sql` paste karo → **Run**.
 5. Phir se **New query** → `supabase/migrations/20261221000003_service_role_grants.sql` paste karo → **Run**. (Iske bina backend ko "permission denied for table" error aata hai.)
-   (Teeno files isi order mein chalani hain.)
+6. Phir se **New query** → `supabase/migrations/20261221000004_telegram_chat_id.sql` paste karo → **Run**. (Telegram alerts ke liye.)
+   (Chaaron files isi order mein chalani hain.)
 5. **Authentication → Sign In / Providers → Email** mein jao. "Allow new users to sign up" **OFF** kar do. Customers ke accounts admin dashboard se banenge.
 6. Apna admin account banao: **Authentication → Users → Add user → Create new user**. Email + password daalo, "Auto confirm user" tick karo.
 7. Us account ko admin banao. SQL Editor mein ye chalao (apna email daalo):
@@ -74,6 +75,7 @@ Kyun ye order? Vercel ko Render ka URL chahiye, aur Render ko Vercel ka URL chah
    | `READINGS_RATE_LIMIT_PER_MIN` | `120` |
    | `OFFLINE_CHECK_INTERVAL_SECONDS` | `30` |
    | `NODE_VERSION` | `22` (20 se crash hota hai: Supabase library ko Node 22+ chahiye) |
+   | `TELEGRAM_BOT_TOKEN` | (optional) BotFather wala token. Neeche "Telegram alerts" section dekho |
 
    `PORT` mat daalna. Render khud deta hai aur code `process.env.PORT` use karta hai.
 5. **Advanced → Health Check Path**: `/api/health`
@@ -172,6 +174,23 @@ Output ka **last** `-----BEGIN CERTIFICATE-----` ... `-----END CERTIFICATE-----`
 
 ---
 
+## Telegram alerts (optional)
+
+Alert khulne par (TDS high, sensor error, device offline) aur theek hone par Telegram pe message aata hai: device ke owner ko aur sabhi admins ko (jinhone chat ID daali hai).
+
+1. Telegram mein **@BotFather** kholo → `/newbot` → naam do (jaise `AquaSense Alerts`) → username do (end mein `bot`, jaise `aquasense_alerts_bot`).
+2. BotFather ek **token** dega (`123456:ABC-...`). Ye secret hai, GitHub pe kabhi mat daalna.
+3. Render → apni service → **Environment** → Add `TELEGRAM_BOT_TOKEN` = woh token → **Save Changes** (Render khud redeploy karega).
+4. Supabase SQL Editor mein `20261221000004_telegram_chat_id.sql` chalao (agar Step 1.6 mein nahi chalayi).
+5. Har user (customer ya admin):
+   - Apne bot ko Telegram mein kholo aur **Start** dabao (bina Start ke bot message nahi bhej sakta).
+   - **@userinfobot** kholo, Start dabao. Woh tumhara **Id** (number) batayega.
+   - Dashboard → **Profile → Telegram alerts** mein woh number paste karo → **Save** → **Send test message**.
+
+Group mein alerts chahiye to bot ko group mein add karo; group ka ID minus se shuru hota hai (`-100...`), woh bhi chalega.
+
+---
+
 ## Common problems
 
 | Problem | Reason / Fix |
@@ -188,6 +207,9 @@ Output ka **last** `-----BEGIN CERTIFICATE-----` ... `-----END CERTIFICATE-----`
 | Admin login pe "This account is not an admin" | Step 1.7 wala `update ... role = 'admin'` chalao |
 | ESP32 OLED pe `bad token` | `DEVICE_ID` / `DEVICE_TOKEN` galat hai. Admin se "New token" lo |
 | ESP32 OLED pe `net err` | Wi-Fi ya URL galat hai, ya certificate galat hai |
+| Profile pe "Telegram is not set up on the server" | Render mein `TELEGRAM_BOT_TOKEN` add nahi hua |
+| Test message pe "chat not found" | Bot ko Telegram mein **Start** nahi dabaya, ya chat ID galat hai |
+| Profile save pe "column telegram_chat_id does not exist" | 4th migration (`20261221000004_telegram_chat_id.sql`) chalao |
 | Vercel preview link pe API error | CORS sirf production URL allow karta hai. Production URL use karo |
 
 ---
