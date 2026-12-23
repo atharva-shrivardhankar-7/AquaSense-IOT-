@@ -55,7 +55,7 @@ Requested in "Hardware-to-Cloud Master Prompt". The API, RLS, dashboards and ale
 |---|---|
 | Build checked | Firmware, both environments. Frontend lint + build |
 | Tested on local Supabase with simulated payloads | API 27/27, database 24/24, website 39/39, Postman collection, firmware math 20/20 |
-| Database on the hosted project | Migration 6 **not run** |
+| Database on the hosted project | Migration 6 run by the user on 2026-12-23 (their report, not verified) |
 | Physical ESP32, live end-to-end | **NOT TESTED** |
 
 **Hardware seen in the user's video (stills only):** closed white enclosure, a small OLED (off), a USB opening, and a cable with a steel probe that looks like a DS18B20. The ESP32 board, the TDS module and all wiring are inside the box and were **not** visible, so the pins in `config.h` are still unconfirmed.
@@ -64,9 +64,9 @@ Requested in "Hardware-to-Cloud Master Prompt". The API, RLS, dashboards and ale
 
 ## Exact next task
 
-1. Merge the pull request, so Render and Vercel deploy it.
-2. Run migration 6 in the Supabase SQL Editor.
-3. Confirm the wiring from photos of the opened box, then follow `docs/HARDWARE_HINGLISH.md`: diagnostic build first (TDS in air, tap and salt water), then the normal build and the final test list.
+Merged and live since 2026-12-23.
+
+1. Confirm the wiring from photos of the opened box, then follow `docs/HARDWARE_HINGLISH.md`: diagnostic build first (TDS in air, tap and salt water), then the normal build and the final test list.
 
 ## Files (by phase)
 
