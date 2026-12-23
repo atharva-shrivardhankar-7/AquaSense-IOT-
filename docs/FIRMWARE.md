@@ -1,4 +1,6 @@
-# ESP32 firmware (Phase 6)
+# ESP32 firmware (version 1.1.0)
+
+Step-by-step USB upload in Hinglish: [HARDWARE_HINGLISH.md](HARDWARE_HINGLISH.md).
 
 PlatformIO project in `firmware/`. Arduino framework, ESP32 DevKit (`esp32dev`).
 
@@ -47,7 +49,7 @@ PlatformIO project in `firmware/`. Arduino framework, ESP32 DevKit (`esp32dev`).
 3. Copy `include/secrets.example.h` to `include/secrets.h` and fill in:
    - Wi-Fi name/password
    - `DEVICE_ID` and `DEVICE_TOKEN` from **Admin → Device Management** (the token is shown once)
-   - `API_URL`: for local testing use your PC's IP, e.g. `http://192.168.1.50:4000/api/readings` (find it with `ipconfig` on Windows). For production use your `https://` API address and fill in `API_ROOT_CA`.
+   - `API_BASE_URL`: already set to the live server. For local testing use your PC's IP, e.g. `http://192.168.1.50:4000` (find it with `ipconfig` on Windows).
    `secrets.h` is in `.gitignore`; never commit it.
 4. Connect the ESP32 by USB. Build and upload:
    ```bash
@@ -63,20 +65,27 @@ For local testing the backend must listen on your network, and Windows Firewall 
 
 Serial monitor (values are an illustration of the format, not real measurements):
 ```
-AquaSense firmware starting
+AquaSense firmware 1.1.0 starting, device AQ-001
+[board] ESP32-D0WD-V3 rev 301
 [temp] DS18B20 sensors found: 1
-[wifi] connecting to MyWifi ...
-[read] V=0.812  T=25.31  TDS=275.4  err=none
-[api] POST {"device_id":"AQ-001","temperature":25.31,"tds":275.4,"ec":550.8,"sensor_error":null} -> 201
+[i2c] device at 0x3C
+[oled] ok at 0x3C
+[wifi] connecting to MyWifi ... (2.4 GHz only)
+[read] raw= 912  mV= 812.0  T=25.31  TDS=275.4  err=none
+[wifi] connected, IP 192.168.1.23, signal -58 dBm
+[api] check-in -> 200
+[api] token ok, reading every 5 s
+[api] POST {"device_id":"AQ-001","temperature":25.31,...} -> 201
 ```
 With the TDS fault:
 ```
-[read] V=0.004  T=25.30  TDS=invalid  err=TDS_NO_RESPONSE
-[api] POST {"device_id":"AQ-001","temperature":25.30,"tds":null,"ec":null,"sensor_error":"TDS_NO_RESPONSE"} -> 201
+[read] raw=   3  mV=   4.0  T=25.30  TDS=invalid  err=TDS_NO_RESPONSE
 ```
 API reply on success: `{"ok":true,"id":123,"water_status":"Normal","created_at":"..."}`.
 
-OLED shows device ID, temperature, TDS, EC, water status (or the error code), Wi-Fi state and the last upload result (`sent`, `net err`, `bad token`, `disabled`, `no CA`).
+`-> 200` with `"duplicate":true` means the server already had that reading, which is fine.
+
+OLED shows device ID, temperature, TDS, EC, water status (or the error code), Wi-Fi state and the last upload result (`sent`, `net err`, `srv err`, `bad token`, `disabled`, `offline`).
 
 ## Verify in the database
 
@@ -90,6 +99,10 @@ OLED shows device ID, temperature, TDS, EC, water status (or the error code), Wi
 2. Log in as the customer who owns the device → **Live Monitoring** should update every 2 s.
 3. Unplug the ESP32 → after the offline timeout (60 s default) the device shows **Offline** and an offline alert appears. Plug it back in → it goes Online and the alert is resolved.
 
+## HTTPS certificates
+
+`include/root_ca.h` holds the public root certificates of Google Trust Services and Let's Encrypt, the two authorities Render uses. The server is always verified; there is no insecure mode. If the serial monitor shows an `[api] HTTPS:` certificate error, get the current root with `openssl s_client -showcerts -connect <host>:443 </dev/null` and define it as `API_ROOT_CA` in `secrets.h`.
+
 ## How the numbers are calculated (assumptions)
 
 - Voltage: median of 30 `analogReadMilliVolts()` samples (uses the ESP32's factory ADC calibration), 11 dB attenuation.
@@ -99,7 +112,7 @@ OLED shows device ID, temperature, TDS, EC, water status (or the error code), Wi
 - No valid temperature → no TDS is reported (cannot compensate).
 - Values outside the reliable window are reported as errors, never as 0:
   `TDS_NO_RESPONSE` (< 50 mV), `TDS_ADC_SATURATED` (≥ 3000 mV), `TDS_OUT_OF_RANGE` (> 1000 ppm), `TEMP_DISCONNECTED` (−127 or 85.0 °C), `TEMP_OUT_OF_RANGE`, `MULTIPLE`.
-- Failed uploads are **not** queued (the server timestamps readings, so late uploads would get wrong times). The next reading is sent on the next cycle.
+- Failed uploads wait in a queue of 120 readings (10 minutes at 5 s; the oldest is dropped when full) and are retried after 2 s, 4 s, … up to 60 s. Each carries its age, so the server stores the right time, and a unique ID, so nothing is stored twice. A power cut empties the queue.
 
 ## TDS fault investigation (UNRESOLVED — do this before trusting TDS)
 
@@ -122,7 +135,7 @@ Earlier tests reportedly gave the **same voltage in air, tap water and salt wate
 
 | Test | Result |
 |---|---|
-| `test/host/test_water_math.cpp` (calculation, compensation, fault detection, JSON with nulls) | **14/14 pass** (compiled with g++ on PC) |
+| `test/host/test_water_math.cpp` (calculation, compensation, fault detection, JSON with nulls) | **20/20 pass** (compiled with g++ on PC) |
 | Full ESP32 build, both environments (`pio run`) | **Compiles** (pioarduino 61.04.00, Arduino core 4.0.0): RAM 16.3 %, flash 1.17 MB of 3 MB. Compiled with the example `secrets.h`. |
 | Upload, serial output, OLED, real sensor readings | **NOT TESTED** — needs your hardware |
 | TDS accuracy | **NOT TESTED / NOT CLAIMED** — fault unresolved |

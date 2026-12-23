@@ -66,14 +66,9 @@ The production project (`ljngsraoidynewdqiaxs`) is already connected: its URL an
 ## 4. ESP32
 
 In `firmware/include/secrets.h`:
-- `API_URL` = `https://<your-api>.onrender.com/api/readings`
-- `API_ROOT_CA` = the root certificate of that host:
-  ```bash
-  openssl s_client -showcerts -connect <your-api>.onrender.com:443 </dev/null
-  ```
-  Copy the **last** `-----BEGIN CERTIFICATE-----` block, and format it as shown in `secrets.example.h`. Root certificates last for years, but if the host changes its certificate authority, uploads stop with `net err` on the OLED and you need to update it.
+- `API_BASE_URL` = `https://<your-api>.onrender.com` (no `/api/readings` at the end)
 
-Upload with `pio run -t upload`, watch `pio device monitor` for `-> 201`.
+The root certificates for Render are built into the firmware. Details: `docs/FIRMWARE.md` → "HTTPS certificates".
 
 ## 5. Go-live checklist
 

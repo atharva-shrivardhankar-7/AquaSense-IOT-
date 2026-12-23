@@ -14,6 +14,20 @@ export function formatAgo(iso) {
   return `${Math.round(sec / 86400)} d ago`;
 }
 
+export function formatDuration(sec) {
+  if (sec < 60) return `${sec} s`;
+  if (sec < 3600) return `${Math.floor(sec / 60)} min`;
+  if (sec < 86400) return `${Math.floor(sec / 3600)} h ${Math.floor((sec % 3600) / 60)} min`;
+  return `${Math.floor(sec / 86400)} d ${Math.floor((sec % 86400) / 3600)} h`;
+}
+
+// Usual rule of thumb for Wi-Fi signal strength.
+export function signalLabel(dbm) {
+  if (dbm >= -60) return 'strong';
+  if (dbm >= -70) return 'ok';
+  return 'weak';
+}
+
 // Adds a short time label to readings or history points for the X axis.
 export function withLabels(rows, timeKey = 'created_at', long = false) {
   return rows.map((r) => {

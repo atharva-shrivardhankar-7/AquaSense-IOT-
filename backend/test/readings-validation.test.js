@@ -31,6 +31,23 @@ test('rejects strings, out of range, unknown errors, bad device ids, arrays', ()
   assert.equal(validateReading(null).ok, false);
 });
 
+test('message_id, age_seconds and device health', () => {
+  const base = { device_id: 'AQ-001', temperature: 25, tds: 300 };
+  const old = validateReading(base).value; // firmware 1.0 sends none of these
+  assert.deepEqual([old.message_id, old.age_seconds, old.health], [null, 0, null]);
+  const r = validateReading({ ...base, message_id: '0000beef-7', age_seconds: 125, device: { firmware_version: '1.1.0', wifi_rssi_dbm: -58, uptime_seconds: 3600 } });
+  assert.equal(r.ok, true);
+  assert.equal(r.value.age_seconds, 125);
+  assert.deepEqual(r.value.health, { firmware_version: '1.1.0', wifi_rssi_dbm: -58, uptime_seconds: 3600 });
+  for (const bad of [{ message_id: 'a b' }, { message_id: 5 }, { age_seconds: -1 }, { age_seconds: 3601 }, { age_seconds: '5' }]) {
+    assert.equal(validateReading({ ...base, ...bad }).ok, false, JSON.stringify(bad));
+  }
+  // Bad diagnostics are dropped; the measurement is still accepted.
+  const odd = validateReading({ ...base, device: { firmware_version: '<b>', wifi_rssi_dbm: 'x', uptime_seconds: 5 } });
+  assert.equal(odd.ok, true);
+  assert.deepEqual(odd.value.health, { uptime_seconds: 5 });
+});
+
 test('water status uses thresholds', () => {
   assert.equal(waterStatus({ temperature: 25, tds: 300 }, settings), 'Normal');
   assert.equal(waterStatus({ temperature: 25, tds: 600 }, settings), 'Check water');

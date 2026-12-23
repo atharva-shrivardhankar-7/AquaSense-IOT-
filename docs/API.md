@@ -24,12 +24,13 @@ npm run dev               # http://localhost:4000
 |---|---|---|---|
 | GET | `/api/health` | anyone | API + database status |
 | POST | `/api/readings` | device | Save one reading |
+| GET | `/api/device/config?device_id=` | device | Check the token; returns `reading_interval_seconds` and `thresholds` |
 | GET | `/api/me` | user | Own profile + `telegram_enabled` (server has a bot token) |
 | PATCH | `/api/me` | user | Change own `full_name` and/or `telegram_chat_id` (digits, optional leading `-`; empty clears). Role can't be changed |
 | POST | `/api/me/telegram-test` | user | Send a test Telegram message to the saved chat ID |
 | GET | `/api/settings` | user | Thresholds |
 | GET | `/api/devices` | user | Customer: own devices. Admin: all. Includes `online` and `latest` |
-| GET | `/api/devices/:id` | user | One device (404 if not yours) |
+| GET | `/api/devices/:id` | user | One device (404 if not yours). Includes `health` (firmware, Wi-Fi signal, uptime) or `null` |
 | GET | `/api/devices/:id/readings?from=&to=&limit=` | user | Readings, oldest first. Default last 24 h |
 | GET | `/api/alerts?unread=true` | user | Alerts for visible devices |
 | PATCH | `/api/alerts/:id/read` | user | Mark alert read |
@@ -52,8 +53,16 @@ npm run dev               # http://localhost:4000
 curl -X POST http://localhost:4000/api/readings \
   -H "Content-Type: application/json" \
   -H "Authorization: Bearer YOUR_DEVICE_TOKEN" \
-  -d '{"device_id":"AQ-001","temperature":25.4,"tds":312,"ec":624,"sensor_error":null}'
+  -d '{"device_id":"AQ-001","temperature":25.4,"tds":312,"ec":624,"sensor_error":null,
+       "message_id":"0000beef-7","age_seconds":0,
+       "device":{"firmware_version":"1.1.0","wifi_rssi_dbm":-58,"uptime_seconds":3600}}'
 ```
+
+The last three fields are optional (firmware 1.0 does not send them):
+
+- `message_id` (1–40 letters, digits, `-`): unique per measurement. Sending the same ID again returns **200** with `"duplicate": true` and stores nothing.
+- `age_seconds` (0..3600): how long ago the value was measured. The server subtracts it from its own clock for `created_at`, so the ESP32 needs no clock. `last_seen` is always the time of contact.
+- `device`: diagnostics. Invalid values here are ignored and never cause a reading to be rejected.
 
 Rules:
 - `temperature` −55..125 °C, `tds` 0..10000 ppm, `ec` 0..20000 µS/cm, numbers or `null`.
@@ -64,6 +73,7 @@ Rules:
 | Status | Meaning |
 |---|---|
 | 201 | Saved. Body: `{ ok, id, water_status, created_at }` |
+| 200 | Already stored earlier (same `message_id`). Same body plus `duplicate: true` |
 | 400 | Malformed JSON or invalid values (message explains) |
 | 401 | Missing token, unknown device or wrong token |
 | 403 | Device deactivated by admin |
@@ -71,7 +81,11 @@ Rules:
 | 429 | Rate limit |
 | 500 | Server/database error; device should retry later |
 
-## Tests (24/24 passed against local Supabase, 2026-12-21)
+## Postman
+
+Import `docs/postman/AquaSense.postman_collection.json` and set `device_id` and `device_token` of a **test** device in the collection variables. Every request checks its expected status.
+
+## Tests (27/27 passed against local Supabase, 2026-12-23)
 
 ```bash
 npx supabase start                         # in repo root
@@ -89,6 +103,13 @@ npm run seed:dev                                       # local Supabase only; pr
 npm run simulate-device -- DEV-001 <token> 5           # SIMULATED values every 5 s
 npm run simulate-device -- DEV-002 <token> 5 tds-error # simulate a TDS fault
 ```
+
+## Good to know
+
+- **Online/offline:** a device is online if its last accepted message is newer than `offline_after_seconds` (default 60, Admin → Settings). Readings are the heartbeat; opening the website changes nothing.
+- **Upload interval:** `DEVICE_READING_INTERVAL_SECONDS` on the server (default 5). Keep it well below the offline timeout. The ESP32 picks it up at its next restart.
+- **Retention:** readings are never deleted automatically. One device at 5 s adds about 17,000 rows a day, so on a small database plan raise the interval or delete old rows.
+- **Thresholds** are examples set by the admin, not a drinking-water safety rating.
 
 ## Telegram alerts
 

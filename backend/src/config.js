@@ -30,5 +30,7 @@ export const config = {
   port: Number(process.env.PORT || 4000),
   corsOrigins: (process.env.CORS_ORIGIN || 'http://localhost:5173').split(',').map((s) => s.trim()),
   readingsRateLimitPerMin: Number(process.env.READINGS_RATE_LIMIT_PER_MIN || 120),
+  // Sent to devices by GET /api/device/config. Keep it well below the offline timeout.
+  deviceReadingIntervalSeconds: Number(process.env.DEVICE_READING_INTERVAL_SECONDS || 5),
   offlineCheckIntervalSeconds: Number(process.env.OFFLINE_CHECK_INTERVAL_SECONDS || 30),
 };

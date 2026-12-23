@@ -54,16 +54,31 @@ int main() {
   r = computeReading(10, -127.0f, C);
   CHECK(strcmp(r.error, "MULTIPLE") == 0);
 
-  // JSON: valid
-  char buf[256];
+  // JSON: valid, with message ID, age and device health
+  char buf[400];
+  UploadMeta m = {0xBEEF, 7, 0, "1.1.0", -58, 3600};
+#define TAIL(age) "\"message_id\":\"0000beef-7\",\"age_seconds\":" age ",\"device\":{\"firmware_version\":\"1.1.0\",\"wifi_rssi_dbm\":-58,\"uptime_seconds\":3600}}"
   r = computeReading(1000, 25.0f, C);
-  formatReadingJson(buf, sizeof buf, "AQ-001", r);
-  CHECK(strcmp(buf, "{\"device_id\":\"AQ-001\",\"temperature\":25.00,\"tds\":367.5,\"ec\":735.0,\"sensor_error\":null}") == 0);
+  int n = formatReadingJson(buf, sizeof buf, "AQ-001", r, m);
+  CHECK(n == (int)strlen(buf));
+  CHECK(strcmp(buf, "{\"device_id\":\"AQ-001\",\"temperature\":25.00,\"tds\":367.5,\"ec\":735.0,\"sensor_error\":null," TAIL("0")) == 0);
 
-  // JSON: invalid values are null, never 0
+  // JSON: invalid values are null, never 0; a queued reading carries its age
+  m.ageSeconds = 125;
   r = computeReading(10, 25.0f, C);
-  formatReadingJson(buf, sizeof buf, "AQ-001", r);
-  CHECK(strcmp(buf, "{\"device_id\":\"AQ-001\",\"temperature\":25.00,\"tds\":null,\"ec\":null,\"sensor_error\":\"TDS_NO_RESPONSE\"}") == 0);
+  formatReadingJson(buf, sizeof buf, "AQ-001", r, m);
+  CHECK(strcmp(buf, "{\"device_id\":\"AQ-001\",\"temperature\":25.00,\"tds\":null,\"ec\":null,\"sensor_error\":\"TDS_NO_RESPONSE\"," TAIL("125")) == 0);
+
+  // JSON: the largest possible message fits the firmware's buffer
+  UploadMeta big = {0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, "10.10.10", -120, 0xFFFFFFFF};
+  r = computeReading(3100, 25.0f, C);
+  CHECK(formatReadingJson(buf, sizeof buf, "1234567890123456789012345678901234567890", r, big) < (int)sizeof buf);
+
+  // Retry wait: 2 s, 4 s, ... capped at 60 s
+  CHECK(nextBackoff(0, 2000, 60000) == 2000);
+  CHECK(nextBackoff(2000, 2000, 60000) == 4000);
+  CHECK(nextBackoff(32000, 2000, 60000) == 60000);
+  CHECK(nextBackoff(60000, 2000, 60000) == 60000);
 
   printf("%d/%d checks passed\n", passed, passed);
   return 0;

@@ -31,6 +31,15 @@ export async function latestReading(deviceId) {
   return rows[0] || null;
 }
 
+// Last health report from the device, or null (never reported, or migration 6
+// has not been run yet).
+async function deviceHealth(id) {
+  const { data, error } = await db.from('devices').select('firmware_version, wifi_rssi_dbm, uptime_seconds').eq('id', id).maybeSingle();
+  if (error?.code === '42703') return null;
+  if (error) throw error;
+  return data?.firmware_version ? data : null;
+}
+
 // ---------- profile ----------
 const PROFILE_COLUMNS = 'id, full_name, email, role, created_at, telegram_chat_id';
 
@@ -88,7 +97,7 @@ router.get('/devices', asyncRoute(async (req, res) => {
 router.get('/devices/:id', asyncRoute(async (req, res) => {
   const device = await getVisibleDevice(req.user, req.params.id);
   const settings = await getSettings();
-  res.json({ device: { ...withOnline(device, settings), latest: await latestReading(device.id) } });
+  res.json({ device: { ...withOnline(device, settings), latest: await latestReading(device.id), health: await deviceHealth(device.id) } });
 }));
 
 router.get('/devices/:id/readings', asyncRoute(async (req, res) => {

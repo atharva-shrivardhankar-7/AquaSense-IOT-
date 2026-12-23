@@ -86,14 +86,35 @@ inline WaterReading computeReading(float millivolts, float tempC, const WaterCon
   return r;
 }
 
+// Details sent along with a reading.
+struct UploadMeta {
+  uint32_t bootId;         // random per boot; with seq it identifies a measurement
+  uint32_t seq;            // counts measurements since boot
+  uint32_t ageSeconds;     // how long the reading waited in the queue
+  const char* firmware;
+  int rssiDbm;
+  uint32_t uptimeSeconds;
+};
+
+// Wait before the next retry: doubles each time, limited to maxMs.
+inline uint32_t nextBackoff(uint32_t currentMs, uint32_t minMs, uint32_t maxMs) {
+  if (currentMs < minMs) return minMs;
+  return currentMs >= maxMs / 2 ? maxMs : currentMs * 2;
+}
+
 // Writes the JSON body for POST /api/readings into buf. Invalid values -> null.
-inline int formatReadingJson(char* buf, int size, const char* deviceId, const WaterReading& r) {
+// Returns the length, or a value >= size if buf was too small (like snprintf).
+inline int formatReadingJson(char* buf, int size, const char* deviceId, const WaterReading& r, const UploadMeta& m) {
   char t[16], tds[16], ec[16], err[32];
   if (r.tempValid) snprintf(t, sizeof t, "%.2f", r.temperatureC); else strcpy(t, "null");
   if (r.tdsValid) snprintf(tds, sizeof tds, "%.1f", r.tds); else strcpy(tds, "null");
   if (r.tdsValid) snprintf(ec, sizeof ec, "%.1f", r.ec); else strcpy(ec, "null");
   if (r.error) snprintf(err, sizeof err, "\"%s\"", r.error); else strcpy(err, "null");
   return snprintf(buf, size,
-                  "{\"device_id\":\"%s\",\"temperature\":%s,\"tds\":%s,\"ec\":%s,\"sensor_error\":%s}",
-                  deviceId, t, tds, ec, err);
+                  "{\"device_id\":\"%s\",\"temperature\":%s,\"tds\":%s,\"ec\":%s,\"sensor_error\":%s,"
+                  "\"message_id\":\"%08lx-%lu\",\"age_seconds\":%lu,"
+                  "\"device\":{\"firmware_version\":\"%s\",\"wifi_rssi_dbm\":%d,\"uptime_seconds\":%lu}}",
+                  deviceId, t, tds, ec, err,
+                  (unsigned long)m.bootId, (unsigned long)m.seq, (unsigned long)m.ageSeconds,
+                  m.firmware, m.rssiDbm, (unsigned long)m.uptimeSeconds);
 }

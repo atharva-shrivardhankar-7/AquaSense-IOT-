@@ -34,7 +34,8 @@ Kyun ye order? Vercel ko Render ka URL chahiye, aur Render ko Vercel ka URL chah
 5. Phir se **New query** → `supabase/migrations/20261221000003_service_role_grants.sql` paste karo → **Run**. (Iske bina backend ko "permission denied for table" error aata hai.)
 6. Phir se **New query** → `supabase/migrations/20261221000004_telegram_chat_id.sql` paste karo → **Run**. (Telegram alerts ke liye.)
 7. Phir se **New query** → `supabase/migrations/20261221000005_profile_phone.sql` paste karo → **Run**. (Bulk upload mein phone number save karne ke liye.)
-   (Paancho files isi order mein chalani hain.)
+8. Phir se **New query** → `supabase/migrations/20261223000006_device_health.sql` paste karo → **Run**. (Asli ESP32 ke liye: duplicate readings rokna, Wi-Fi signal, firmware version.)
+   (Saari files isi order mein chalani hain.)
 5. **Authentication → Sign In / Providers → Email** mein jao. "Allow new users to sign up" **OFF** kar do. Customers ke accounts admin dashboard se banenge.
 6. Apna admin account banao: **Authentication → Users → Add user → Create new user**. Email + password daalo, "Auto confirm user" tick karo.
 7. Us account ko admin banao. SQL Editor mein ye chalao (apna email daalo):
@@ -161,17 +162,8 @@ Supabase → **Authentication → URL Configuration**:
 
 ## Step 7 — ESP32 ko live API se jodo
 
-`firmware/include/secrets.h` mein:
-```c
-#define API_URL "https://aquasense-api.onrender.com/api/readings"
-```
-HTTPS ke liye `API_ROOT_CA` bhi chahiye. Firmware bina certificate ke token nahi bhejega (OLED pe `no CA` dikhega). Certificate nikalne ke liye:
-```bash
-openssl s_client -showcerts -connect aquasense-api.onrender.com:443 </dev/null
-```
-Output ka **last** `-----BEGIN CERTIFICATE-----` ... `-----END CERTIFICATE-----` block copy karo aur `secrets.example.h` mein diye format mein daalo. Phir `pio run -t upload`, aur `pio device monitor` mein `-> 201` dikhna chahiye.
-
-(Windows pe `openssl` Git Bash ke andar milta hai.)
+1. Supabase SQL Editor mein `20261223000006_device_health.sql` chalao (6th file).
+2. Baaki saare steps yahan hain: [HARDWARE_HINGLISH.md](HARDWARE_HINGLISH.md)
 
 ---
 
@@ -219,7 +211,7 @@ Ek baar mein max 500 rows.
 | Login hota hai par "could not load your profile" | Migration SQL nahi chali. Step 1.3 dobara karo |
 | Admin login pe "This account is not an admin" | Step 1.7 wala `update ... role = 'admin'` chalao |
 | ESP32 OLED pe `bad token` | `DEVICE_ID` / `DEVICE_TOKEN` galat hai. Admin se "New token" lo |
-| ESP32 OLED pe `net err` | Wi-Fi ya URL galat hai, ya certificate galat hai |
+| ESP32 OLED pe `net err` | Server tak nahi pahuncha. Pehle `/api/health` browser mein kholo, phir `API_BASE_URL` check karo |
 | Profile pe "Telegram is not set up on the server" | Render mein `TELEGRAM_BOT_TOKEN` add nahi hua |
 | Test message pe "chat not found" | Bot ko Telegram mein **Start** nahi dabaya, ya chat ID galat hai |
 | Profile save pe "column telegram_chat_id does not exist" | 4th migration (`20261221000004_telegram_chat_id.sql`) chalao |

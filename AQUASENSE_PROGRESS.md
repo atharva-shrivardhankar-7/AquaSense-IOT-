@@ -1,6 +1,6 @@
 # AquaSense IoT — Progress
 
-_Last updated: 2026-12-17 (end of Phase 7, software complete)_
+_Last updated: 2026-12-23 (firmware 1.1.0, ready for the first hardware test)_
 
 ## Current status
 
@@ -13,12 +13,12 @@ _Last updated: 2026-12-17 (end of Phase 7, software complete)_
 | 4 Real login + live data | DONE, tested in Chrome with 2 customers + admin |
 | 5 Reports, alerts, history | DONE, tested |
 | 6 ESP32 firmware | WRITTEN + COMPILES. **Not tested on hardware.** |
-| 7 Integration + deployment docs | DONE for software path with a **simulated** device. Hosted deployment **not done** (needs your accounts). |
+| 7 Integration + deployment docs | DONE for software path with a **simulated** device. Hosted on Supabase/Render/Vercel since 2026-12-21 (see below). |
 
 **Not done / not verified:**
 1. Firmware has never run on the real ESP32 (upload, OLED, DS18B20, Wi-Fi, HTTPS).
 2. **TDS fault is UNRESOLVED.** TDS accuracy is not claimed. Run the investigation in `docs/FIRMWARE.md`.
-3. Nothing deployed to hosted Supabase/Render/Vercel yet. That needs your accounts and keys.
+3. Live deployment: `/api/health` was ok on 2026-12-21, but on 2026-12-23 the Render service answered 502 `no-deploy` (no running deployment). Cause unknown; `main` starts fine locally. Check the Render dashboard.
 
 ## Update 2026-12-21 — production Supabase connected
 
@@ -41,14 +41,32 @@ _Last updated: 2026-12-17 (end of Phase 7, software complete)_
 - Decision: temporary passwords, not invite emails (Supabase's default email sender is rate-limited to a few mails per hour; no SMTP configured). Bulk accounts are always customers.
 - API `POST /api/admin/users/bulk`; new migration `20261221000005_profile_phone.sql` (optional phone). Verified: API 24/24, E2E 39/39, browser check with .csv and .xlsx.
 
+## Update 2026-12-23 — real device to live website
+
+Requested in "Hardware-to-Cloud Master Prompt". The API, RLS, dashboards and alerts already covered most of it; the gaps filled are:
+
+- **Firmware 1.1.0:** root certificates built in, uploads in their own task with a 120-reading retry queue and backoff, unique message IDs, check-in that verifies the token, OLED address auto-detected, I2C scan and board type in the serial log. `secrets.h` now uses `API_BASE_URL`.
+- **API:** `GET /api/device/config`; optional `message_id`, `age_seconds` and `device` on `POST /api/readings`. Firmware 1.0 payloads still work.
+- **Database:** migration `20261223000006_device_health.sql` (nullable columns + one index). The API also works before it is run, without duplicate protection and device health.
+- **Website:** Admin → device page shows Wi-Fi signal, firmware and uptime. Nothing else changed.
+- **Docs:** `docs/HARDWARE_HINGLISH.md`, `docs/postman/`.
+
+| Level | State |
+|---|---|
+| Build checked | Firmware, both environments. Frontend lint + build |
+| Tested on local Supabase with simulated payloads | API 27/27, database 24/24, website 39/39, Postman collection, firmware math 20/20 |
+| Database on the hosted project | Migration 6 **not run** |
+| Physical ESP32, live end-to-end | **NOT TESTED** |
+
+**Hardware seen in the user's video (stills only):** closed white enclosure, a small OLED (off), a USB opening, and a cable with a steel probe that looks like a DS18B20. The ESP32 board, the TDS module and all wiring are inside the box and were **not** visible, so the pins in `config.h` are still unconfirmed.
+
+**Open question for the user:** the prompt suggests the labels GOOD / SOFT / HIGH / CHANGE WATER. No threshold values were given, so the site keeps Normal / Check water / Sensor error.
+
 ## Exact next task
 
-**Hardware step 1:** Flash the diagnostic build (`cd firmware && pio run -e esp32dev-diagnostic -t upload && pio device monitor`). Record raw mV in air, tap water and salt water, then follow the table in `docs/FIRMWARE.md` → "TDS fault investigation".
-
-After that:
-1. Create the hosted Supabase project (`docs/SUPABASE_SETUP.md`, Option A).
-2. Run the backend locally against it. Register the real device in Admin, put the token in `firmware/include/secrets.h` and flash the normal build.
-3. Deploy (`docs/DEPLOYMENT.md`) and run the go-live checklist there.
+1. Get the Render service running again (`/api/health` → ok).
+2. Run migration 6 in the Supabase SQL Editor.
+3. Confirm the wiring from photos of the opened box, then follow `docs/HARDWARE_HINGLISH.md`: diagnostic build first (TDS in air, tap and salt water), then the normal build and the final test list.
 
 ## Files (by phase)
 
@@ -81,7 +99,7 @@ Note: in this build environment, the PlatformIO registry was blocked. The compil
 - TDS fault (same voltage in air/tap/saline) is unresolved. The firmware flags values under 50 mV as `TDS_NO_RESPONSE` and flags saturation, but it cannot detect a sensor stuck at a plausible mid value. That needs the manual test.
 - The TDS curve is the DFRobot SEN0244 formula with K = 1.0 (uncalibrated). Other modules may need a different curve.
 - The thresholds (TDS ≤ 500 ppm, 22–30 °C, offline 60 s) are examples, editable in Admin → Settings.
-- Failed uploads are not queued on the ESP32 (server-side timestamps).
+- The ESP32 queue (120 readings) is in RAM, so a power cut empties it.
 - The offline-alert check runs inside the API process every 30 s. On a sleeping free host it pauses (see DEPLOYMENT.md).
 - The frontend JS bundle is about 900 kB (Recharts + Supabase). It works fine, but it could be code-split later.
 - Changing the password from Profile uses Supabase directly. If "secure password change" is enabled in Supabase, it may ask the user to log in again.
@@ -108,7 +126,7 @@ cd firmware && pio run -e esp32dev-diagnostic -t upload            # TDS investi
 |---|---|---|
 | `backend/.env` | `SUPABASE_URL`, `SUPABASE_SECRET_KEY` (secret), `CORS_ORIGIN`, `PORT` | Supabase → Project Settings |
 | `frontend/.env` | `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, `VITE_API_URL` | Supabase + your API URL |
-| `firmware/include/secrets.h` | `WIFI_SSID`, `WIFI_PASSWORD`, `DEVICE_ID`, `DEVICE_TOKEN`, `API_URL`, `API_ROOT_CA` | your Wi-Fi, Admin → Device Management, your API host |
+| `firmware/include/secrets.h` | `WIFI_SSID`, `WIFI_PASSWORD`, `DEVICE_ID`, `DEVICE_TOKEN`, `API_BASE_URL` | your Wi-Fi, Admin → Device Management, your API host |
 | `backend/.env` / Render | `TELEGRAM_BOT_TOKEN` (secret, optional) | @BotFather |
 | Render / Vercel | same as the `.env` files | DEPLOYMENT.md |
 

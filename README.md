@@ -51,7 +51,7 @@ npm run simulate-device -- DEV-001 <token from seed:dev> 5
 
 Log in at http://localhost:5173/login as `alice@aquasense.test` / `DevPassword123` (customer), or http://localhost:5173/admin/login as `admin@aquasense.test` / `DevPassword123`. These accounts exist only in your local database.
 
-For the real ESP32 see [docs/FIRMWARE.md](docs/FIRMWARE.md). To put it online see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+For the real ESP32 see [docs/FIRMWARE.md](docs/FIRMWARE.md) ([Hinglish USB guide](docs/HARDWARE_HINGLISH.md)). To put it online see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 ## Tests
 
@@ -60,7 +60,7 @@ For the real ESP32 see [docs/FIRMWARE.md](docs/FIRMWARE.md). To put it online se
 | `npx supabase test db` | RLS + constraints (24 tests) | 24/24 pass |
 | `cd backend && npm test` | API unit + integration tests against local Supabase (set `TEST_SUPABASE_PUBLISHABLE_KEY`) | 22/22 pass |
 | `cd tests && npm install && npm run test:e2e` | Simulated device → API → Supabase → Chrome, 2 customers + admin, desktop + mobile | 39/39 pass |
-| `cd firmware && g++ -std=c++17 -I include test/host/test_water_math.cpp -o wm && ./wm` | Firmware calculations and fault detection | 14/14 pass |
+| `cd firmware && g++ -std=c++17 -I include test/host/test_water_math.cpp -o wm && ./wm` | Firmware calculations and fault detection | 20/20 pass |
 | `cd firmware && pio run` | ESP32 build | compiles |
 | `cd frontend && npm run lint && npm run build` | Lint + production build | pass |
 

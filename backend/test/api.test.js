@@ -150,6 +150,36 @@ test('POST /api/readings: rejects bad token, wrong device, malformed, out of ran
   assert.equal((await api('/api/readings', { token: ctx.devA.token, method: 'POST', body: { ...good, pad: 'x'.repeat(10000) } })).status, 413, 'too large');
 });
 
+test('device check-in: token checked, interval and thresholds returned', { skip }, async () => {
+  const path = `/api/device/config?device_id=${ctx.devA.device_id}`;
+  assert.equal((await api(path)).status, 401);
+  assert.equal((await api(path, { token: ctx.devB.token })).status, 401);
+  const r = await api(path, { token: ctx.devA.token });
+  assert.equal(r.status, 200, JSON.stringify(r.json));
+  assert.equal(r.json.reading_interval_seconds, 5);
+  assert.ok(r.json.thresholds.tds_max > 0);
+});
+
+test('re-sent reading is stored once; queued reading keeps its time; health saved', { skip }, async () => {
+  const body = { device_id: ctx.devA.device_id, temperature: 25, tds: 301, ec: 602, message_id: `abc-${sfx}`, age_seconds: 120, device: { firmware_version: '1.1.0', wifi_rssi_dbm: -58, uptime_seconds: 3600 } };
+  const send = (dev, b) => api('/api/readings', { token: dev.token, method: 'POST', body: { ...b, device_id: dev.device_id } });
+  const first = await send(ctx.devA, body);
+  assert.equal(first.status, 201, JSON.stringify(first.json));
+  const again = await send(ctx.devA, body);
+  assert.equal(again.status, 200);
+  assert.equal(again.json.duplicate, true);
+  assert.equal(again.json.id, first.json.id);
+  const { data } = await db.from('readings').select('id').eq('device_id', ctx.devA.id).eq('message_id', body.message_id);
+  assert.equal(data.length, 1);
+  const age = (Date.now() - new Date(first.json.created_at)) / 1000;
+  assert.ok(age > 115 && age < 130, `stored ${age}s in the past`);
+  // The same ID from another device is a different reading.
+  assert.equal((await send(ctx.devB, body)).status, 201);
+  const d = (await api(`/api/devices/${ctx.devA.id}`, { token: ctx.c1.token })).json.device;
+  assert.equal(d.online, true, 'last_seen is the contact time, not the measuring time');
+  assert.deepEqual(d.health, { firmware_version: '1.1.0', wifi_rssi_dbm: -58, uptime_seconds: 3600 });
+});
+
 test('sensor error stored as null + one alert only (no duplicates)', { skip }, async () => {
   const bad = { device_id: ctx.devA.device_id, temperature: 25, tds: null, ec: null, sensor_error: 'TDS_NO_RESPONSE' };
   for (let i = 0; i < 3; i++) {

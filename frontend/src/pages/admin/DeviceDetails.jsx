@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useApi } from '../../lib/useApi.js';
 import { PageHeader, EmptyState, DataState, StatusBadge } from '../../components/ui.jsx';
-import { formatTime, formatAgo, makeRange } from '../../components/format.js';
+import { formatTime, formatAgo, formatDuration, signalLabel, makeRange } from '../../components/format.js';
 import RangePicker from '../../components/RangePicker.jsx';
 import { LatestCards, HistoryCharts } from '../shared.jsx';
 
@@ -32,6 +32,9 @@ export default function DeviceDetails() {
                 <tr><td>Location</td><td>{device.location || '—'}</td></tr>
                 <tr><td>Active</td><td><StatusBadge status={device.is_active ? 'Active' : 'Inactive'} /></td></tr>
                 <tr><td>Last seen</td><td>{formatTime(device.last_seen, true)} ({formatAgo(device.last_seen)})</td></tr>
+                <tr><td>Wi-Fi signal</td><td>{device.health?.wifi_rssi_dbm != null ? `${device.health.wifi_rssi_dbm} dBm (${signalLabel(device.health.wifi_rssi_dbm)})` : 'Not reported'}</td></tr>
+                <tr><td>Firmware</td><td>{device.health?.firmware_version || 'Not reported'}</td></tr>
+                <tr><td>Running since restart</td><td>{device.health?.uptime_seconds != null ? formatDuration(device.health.uptime_seconds) : 'Not reported'}{device.health && !device.online ? ' (at last contact)' : ''}</td></tr>
                 <tr><td>Registered</td><td>{formatTime(device.created_at)}</td></tr>
               </tbody>
             </table>
