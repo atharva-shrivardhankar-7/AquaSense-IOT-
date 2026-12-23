@@ -101,6 +101,7 @@ Ab website pe **Live Monitoring** kholo. Wahan wahi number aana chahiye jo OLED 
 | `check-in -> 401` (OLED: `bad token`) | Device Management → **New token** lo, `secrets.h` mein daalo, dobara upload karo |
 | `check-in -> 403` (OLED: `disabled`) | Admin mein device ko Active karo |
 | `server not reached` (OLED: `net err`) | `/api/health` browser mein kholo. Render so raha ho to 1 minute ruko, ESP32 khud dobara try karta hai |
+| Shuru mein `-> 502` (OLED: `srv err`) | Render free server so raha tha. ESP32 khud dobara bhejta hai, 1 minute ruko |
 | `DS18B20 sensors found: 0` | Data wire, GND, aur 4.7 kΩ resistor check karo |
 | `[oled] not found` | SDA/SCL ulte to nahi? VCC aur GND check karo |
 | OLED mila par screen pe kachra dikhta hai | Shayad SSD1306 nahi, SH1106 chip hai. Photo bhejo |

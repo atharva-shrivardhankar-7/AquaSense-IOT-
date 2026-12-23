@@ -18,7 +18,7 @@ _Last updated: 2026-12-23 (firmware 1.1.0, ready for the first hardware test)_
 **Not done / not verified:**
 1. Firmware has never run on the real ESP32 (upload, OLED, DS18B20, Wi-Fi, HTTPS).
 2. **TDS fault is UNRESOLVED.** TDS accuracy is not claimed. Run the investigation in `docs/FIRMWARE.md`.
-3. Live deployment: on 2026-12-23 the Render service answered 502 `no-deploy` at about 02:50 UTC and was healthy again by 03:10 UTC. The cause is unknown; check Render → Events if it happens again.
+3. Live deployment works. After idle time the first request can get 502 with `x-render-routing: no-deploy`, and the next one succeeds after about 15 s. This looks like the free Render instance waking up (inferred, dashboard not checked). The firmware retries a 502 and keeps the reading.
 
 ## Update 2026-12-21 — production Supabase connected
 
