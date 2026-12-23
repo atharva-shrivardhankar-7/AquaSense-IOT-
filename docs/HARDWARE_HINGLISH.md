@@ -26,7 +26,13 @@ Tumhari wiring alag hai to wire mat kheencho. `firmware/include/config.h` mein p
 ## 1. Software lagao
 
 1. [VS Code](https://code.visualstudio.com) install karo → Extensions → **PlatformIO IDE** install karo → VS Code restart karo.
-2. GitHub se repo download karo → VS Code → **Open Folder** → `firmware` folder chuno (poora repo nahi).
+2. [Git](https://git-scm.com/downloads) install karo (sab default options), phir VS Code band karke dobara kholo. Firmware ki libraries Git se download hoti hain.
+3. **Sirf Windows:** Start → **PowerShell** pe right click → **Run as administrator**, ye chalao, phir laptop restart karo:
+   ```powershell
+   New-ItemProperty -Path "HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem" -Name LongPathsEnabled -Value 1 -PropertyType DWORD -Force
+   ```
+   Iske bina build `WindowsLongPathError` pe ruk jaata hai.
+4. GitHub se repo download karke chhote path pe rakho, jaise `C:\aquasense`. VS Code → **Open Folder** → `firmware` folder chuno (poora repo nahi).
 
 ## 2. Apni details daalo
 
@@ -88,6 +94,8 @@ Ab website pe **Live Monitoring** kholo. Wahan wahi number aana chahiye jo OLED 
 | Upload pe `Failed to connect` | "Connecting…" aate hi ESP32 ka **BOOT** button dabaye rakho |
 | `Port busy` / `Access denied` | Serial monitor ya Arduino IDE band karo |
 | `Missing include/secrets.h` | Step 2 karo |
+| `WindowsLongPathError` | Step 1.3 karo, laptop restart karo, dobara build karo |
+| Library download pe `git` not found | Git install karo (Step 1.2), VS Code dobara kholo |
 | Monitor mein ulte-seedhe akshar | Speed 115200 karo |
 | `[wifi] connecting` baar-baar | Naam/password galat, ya Wi-Fi 5 GHz hai |
 | `check-in -> 401` (OLED: `bad token`) | Device Management → **New token** lo, `secrets.h` mein daalo, dobara upload karo |

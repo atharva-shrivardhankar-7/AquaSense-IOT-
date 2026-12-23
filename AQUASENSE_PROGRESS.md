@@ -53,7 +53,7 @@ Requested in "Hardware-to-Cloud Master Prompt". The API, RLS, dashboards and ale
 
 | Level | State |
 |---|---|
-| Build checked | Firmware, both environments. Frontend lint + build |
+| Build checked | Firmware, both environments (also on the user's Windows laptop, 2026-12-23). Frontend lint + build |
 | Tested on local Supabase with simulated payloads | API 27/27, database 24/24, website 39/39, Postman collection, firmware math 20/20 |
 | Database on the hosted project | Migration 6 run by the user on 2026-12-23 (their report, not verified) |
 | Physical ESP32, live end-to-end | **NOT TESTED** |
