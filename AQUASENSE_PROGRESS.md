@@ -18,7 +18,7 @@ _Last updated: 2026-12-23 (firmware 1.1.0, ready for the first hardware test)_
 **Not done / not verified:**
 1. Firmware has never run on the real ESP32 (upload, OLED, DS18B20, Wi-Fi, HTTPS).
 2. **TDS fault is UNRESOLVED.** TDS accuracy is not claimed. Run the investigation in `docs/FIRMWARE.md`.
-3. Live deployment: `/api/health` was ok on 2026-12-21, but on 2026-12-23 the Render service answered 502 `no-deploy` (no running deployment). Cause unknown; `main` starts fine locally. Check the Render dashboard.
+3. Live deployment: on 2026-12-23 the Render service answered 502 `no-deploy` at about 02:50 UTC and was healthy again by 03:10 UTC. The cause is unknown; check Render → Events if it happens again.
 
 ## Update 2026-12-21 — production Supabase connected
 
@@ -64,7 +64,7 @@ Requested in "Hardware-to-Cloud Master Prompt". The API, RLS, dashboards and ale
 
 ## Exact next task
 
-1. Get the Render service running again (`/api/health` → ok).
+1. Merge the pull request, so Render and Vercel deploy it.
 2. Run migration 6 in the Supabase SQL Editor.
 3. Confirm the wiring from photos of the opened box, then follow `docs/HARDWARE_HINGLISH.md`: diagnostic build first (TDS in air, tap and salt water), then the normal build and the final test list.
 
